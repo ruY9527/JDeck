@@ -1,0 +1,45 @@
+export interface Jdk {
+  id: string;
+  name: string;
+  version: string;
+  major_version: number;
+  vendor: string;
+  arch: string;
+  path: string;
+  source: "managed" | "imported";
+  size_bytes: number;
+}
+
+export interface Config {
+  schema_version: number;
+  revision: number;
+  global_jdk_id: string | null;
+  jdks_dir: string;
+  sync_system_java_home: boolean;
+  proxy: { enabled: boolean; url: string };
+  jdks: Jdk[];
+  projects: { path: string; jdk_id: string }[];
+  theme: "system" | "light" | "dark";
+  close_to_tray: boolean;
+  launch_at_login: boolean;
+  last_environment_backup: string | null;
+  current_link_warning: string | null;
+}
+
+export type Settings = Pick<Config, "jdks_dir" | "sync_system_java_home" | "proxy" | "theme" | "close_to_tray" | "launch_at_login">;
+export type Page = "installed" | "download" | "doctor" | "settings";
+export function settingsFromConfig(config: Config): Settings {
+  return { jdks_dir: config.jdks_dir, sync_system_java_home: config.sync_system_java_home, proxy: { ...config.proxy }, theme: config.theme, close_to_tray: config.close_to_tray, launch_at_login: config.launch_at_login };
+}
+
+export interface ScanReport { jdks: Jdk[]; warnings: string[] }
+export interface CmdStatus { machine_path_conflicts: string[]; user_path_has_shims: boolean; cmd_autorun_installed: boolean; cmd_autorun_other_profile: string | null }
+export interface TerminalStatus { platform: string; shims_dir: string; inherited_java: string | null; inherited_path_ready: boolean; cmd_connect_command: string | null; cmd: CmdStatus }
+
+export interface CatalogQuery { version: number | null; lts: boolean; distribution: string | null }
+export interface Package { id: string; distribution: string; java_version: string; major_version: number; architecture: string; operating_system: string; archive_type: string; filename: string; size: number; term_of_support: string; free_use_in_production: boolean }
+export type DownloadStage = "metadata" | "downloading" | "verifying" | "extracting" | "installing" | "completed" | "cancelled" | "failed";
+export interface DownloadProgress { job_id: string; package_id: string; sequence: number; stage: DownloadStage; bytes: number; total: number | null; speed: number; error: string | null }
+export function isActiveJob(job: DownloadProgress): boolean { return !["completed", "failed", "cancelled"].includes(job.stage); }
+export interface DoctorCheck { id: string; status: "passed" | "warning" | "error"; title: string; detail: string; can_fix: boolean }
+export interface DoctorReport { score: number; checks: DoctorCheck[]; backups: string[] }

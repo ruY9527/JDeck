@@ -1,0 +1,23 @@
+[package]
+name = "jdeck"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[lib]
+name = "jdeck_app"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[features]
+custom-protocol = ["tauri/custom-protocol"]
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon"] }
+jdeck-core = { path = "../crates/jdeck-core" }
+serde.workspace = true
+serde_json.workspace = true
+tempfile = "3"

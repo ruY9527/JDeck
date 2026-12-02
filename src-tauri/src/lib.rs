@@ -1,0 +1,76 @@
+mod commands;
+mod jobs;
+mod tray;
+
+use jdeck_core::config::ConfigStore;
+
+pub fn run() {
+    tauri::Builder::default()
+        .setup(|app| {
+            use tauri::Manager;
+            let store = ConfigStore::user_default()?;
+            store.initialize()?;
+            app.manage(store);
+            app.manage(jobs::Runtime::default());
+            tray::create(app)?;
+            commands::apply_config(app.handle(), &app.state::<ConfigStore>().load()?);
+            if std::env::args().any(|argument| argument == "--background") {
+                if let Some(window) = app.get_webview_window("main") {
+                    window.hide()?;
+                }
+            }
+            Ok(())
+        })
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                use tauri::Manager;
+                if window
+                    .state::<ConfigStore>()
+                    .load()
+                    .map(|config| config.close_to_tray)
+                    .unwrap_or(false)
+                {
+                    api.prevent_close();
+                    let _ = window.hide();
+                } else {
+                    api.prevent_close();
+                    jobs::request_exit(window.app_handle());
+                }
+            }
+        })
+        .invoke_handler(tauri::generate_handler![
+            commands::load_config,
+            commands::terminal_status,
+            commands::install_cmd_autorun,
+            commands::remove_cmd_autorun,
+            commands::open_java_terminal,
+            commands::scan_jdks,
+            commands::import_jdk,
+            commands::activate_jdk,
+            commands::save_settings,
+            commands::setup_environment,
+            commands::remove_jdk,
+            commands::choose_directory,
+            commands::open_jdk_directory,
+            commands::verify_java,
+            commands::quit_app,
+            commands::search_packages,
+            commands::doctor_report,
+            commands::doctor_fix,
+            commands::restore_environment,
+            jobs::download_jobs,
+            jobs::start_download,
+            jobs::cancel_download
+        ])
+        .build(tauri::generate_context!())
+        .expect("JDeck failed to start")
+        .run(|app, event| {
+            use tauri::Manager;
+            if let tauri::RunEvent::ExitRequested { api, .. } = event {
+                if app.state::<jobs::Runtime>().active() {
+                    api.prevent_exit();
+                    jobs::request_exit(app);
+                }
+            }
+        });
+}

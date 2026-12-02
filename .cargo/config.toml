@@ -1,0 +1,7 @@
+# Use official crates.io. Optional proxy settings are scoped to verify-m1.ps1.
+
+[net]
+retry = 1
+
+[http]
+timeout = 30

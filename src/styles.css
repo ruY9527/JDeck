@@ -1,0 +1,58 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  font-family: Inter, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --background: #f5f7fb;
+  --foreground: #1b283b;
+  --card: #ffffff;
+  --primary: #5664d9;
+  --primary-foreground: #ffffff;
+  --muted: #edf0f6;
+  --muted-foreground: #6c778b;
+  --border: #e2e7f0;
+  --ring: #8790eb;
+  --destructive: #be3d50;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --background: #11141e; --foreground: #e6eaf4; --card: #191e2c;
+    --primary: #9aa6ff; --primary-foreground: #161b33;
+    --muted: #242b3c; --muted-foreground: #9ba7bd; --border: #2c3448;
+    --ring: #8790eb; --destructive: #ff9aaa;
+  }
+}
+
+:root[data-theme="dark"] {
+  --background: #11141e; --foreground: #e6eaf4; --card: #191e2c;
+  --primary: #9aa6ff; --primary-foreground: #161b33;
+  --muted: #242b3c; --muted-foreground: #9ba7bd; --border: #2c3448;
+  --ring: #8790eb; --destructive: #ff9aaa;
+  color-scheme: dark;
+}
+:root[data-theme="light"] { color-scheme: light; }
+
+@theme inline {
+  --color-background: var(--background); --color-foreground: var(--foreground);
+  --color-card: var(--card); --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground); --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground); --color-border: var(--border);
+  --color-ring: var(--ring); --color-destructive: var(--destructive);
+}
+
+body { margin: 0; }
+button, summary { cursor: pointer; }
+.eyebrow { color: var(--muted-foreground); font-size: 10px; font-weight: 600; letter-spacing: .17em; }
+.badge { border-radius: 5px; background: var(--muted); padding: 2px 6px; color: var(--muted-foreground); font-size: 10px; }
+.panel { border: 1px solid var(--border); border-radius: 14px; background: var(--card); padding: 20px; }
+.panel h2 { font-size: 14px; font-weight: 600; }
+.field { min-width: 0; height: 36px; border: 1px solid var(--border); border-radius: 8px; background: var(--background); color: var(--foreground); padding: 0 11px; font-size: 13px; outline: none; }
+.field:focus { box-shadow: 0 0 0 2px var(--ring); }
+.field:disabled { opacity: .55; }
+.field.field-search { padding-left: 36px; }
+.hint { display: block; margin-top: 4px; font-size: 11px; line-height: 1.65; color: var(--muted-foreground); }
+.page-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 26px; }
+.page-header h1 { margin-top: 7px; font-size: 24px; font-weight: 600; letter-spacing: -.03em; }
+.page-header p:not(.eyebrow) { margin-top: 7px; font-size: 13px; color: var(--muted-foreground); }

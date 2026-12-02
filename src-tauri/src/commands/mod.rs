@@ -1,0 +1,353 @@
+use jdeck_core::{
+    config::ConfigStore,
+    model::Config,
+    scan::{self, ScanReport},
+};
+use tauri::{Emitter, Manager};
+
+pub(crate) async fn blocking<T: Send + 'static>(
+    operation: impl FnOnce() -> jdeck_core::Result<T> + Send + 'static,
+) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(operation)
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e| e.to_string())
+}
+
+pub(crate) fn profile_home(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
+    app.path().home_dir().map_err(|e| e.to_string())
+}
+
+pub(crate) fn shim_source(app: &tauri::AppHandle) -> jdeck_core::Result<std::path::PathBuf> {
+    if let Ok(directory) = app.path().resource_dir() {
+        let source = directory.join("jdeck-shim");
+        if source.is_file() {
+            return Ok(source);
+        }
+    }
+    #[cfg(debug_assertions)]
+    {
+        let source = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .unwrap()
+            .join("target/release")
+            .join(format!("jdeck-shim{}", std::env::consts::EXE_SUFFIX));
+        if source.is_file() {
+            return Ok(source);
+        }
+    }
+    Err(jdeck_core::Error::Invalid(
+        "Native Java launcher is missing. Reinstall JDeck or prepare the desktop resources".into(),
+    ))
+}
+
+pub(crate) fn apply_config(app: &tauri::AppHandle, config: &Config) {
+    if let Some(window) = app.get_webview_window("main") {
+        let theme = match config.theme {
+            jdeck_core::model::Theme::System => None,
+            jdeck_core::model::Theme::Light => Some(tauri::Theme::Light),
+            jdeck_core::model::Theme::Dark => Some(tauri::Theme::Dark),
+        };
+        let _ = window.set_theme(theme);
+    }
+    let _ = app.emit("config-changed", config);
+    if let Err(error) = crate::tray::refresh(app, config) {
+        let _ = app.emit("operation-error", error.to_string());
+    }
+}
+
+pub(crate) fn notify(app: &tauri::AppHandle, _config: &Config) {
+    // Mutations finish on worker threads in a different order from their commits.
+    // Apply the latest persisted state on the UI thread to keep native menus and
+    // window decorations in sync as well as the revision-aware React store.
+    let handle = app.clone();
+    if let Err(error) = app.run_on_main_thread(move || match handle.state::<ConfigStore>().load() {
+        Ok(config) => apply_config(&handle, &config),
+        Err(error) => {
+            let _ = handle.emit("operation-error", error.to_string());
+        }
+    }) {
+        let _ = app.emit("operation-error", error.to_string());
+    }
+}
+
+pub(crate) fn activate(app: &tauri::AppHandle, id: &str) -> Result<Config, String> {
+    let store = app.state::<ConfigStore>();
+    jdeck_core::shims::deploy(&store, &shim_source(app).map_err(|e| e.to_string())?)
+        .map_err(|e| e.to_string())?;
+    let activation = jdeck_core::shims::activate_for_desktop(&store, id, &profile_home(app)?)
+        .map_err(|e| e.to_string())?;
+    let config = if let Some(path) = activation.environment_backup {
+        store
+            .update(|config| {
+                config.last_environment_backup = Some(path);
+                Ok(())
+            })
+            .map_err(|e| e.to_string())?
+    } else {
+        activation.config
+    };
+    for warning in activation.warnings {
+        let _ = app.emit("operation-error", warning);
+    }
+    notify(app, &config);
+    Ok(config)
+}
+
+#[tauri::command]
+pub fn load_config(store: tauri::State<'_, ConfigStore>) -> Result<Config, String> {
+    store.load().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn terminal_status(
+    store: tauri::State<'_, ConfigStore>,
+) -> Result<jdeck_core::terminal::TerminalStatus, String> {
+    jdeck_core::terminal::status(&store).map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+pub async fn install_cmd_autorun(
+    app: tauri::AppHandle,
+    replace_other: Option<bool>,
+) -> Result<jdeck_core::terminal::TerminalStatus, String> {
+    let store = app.state::<ConfigStore>().inner().clone();
+    let source = shim_source(&app).map_err(|error| error.to_string())?;
+    let outcome = blocking(move || {
+        jdeck_core::terminal::cmd_autorun::install(&store, &source, replace_other.unwrap_or(false))
+    })
+    .await?;
+    for warning in outcome.warnings {
+        let _ = app.emit("operation-error", warning);
+    }
+    let status = jdeck_core::terminal::status(&app.state::<ConfigStore>())
+        .map_err(|error| error.to_string())?;
+    Ok(status)
+}
+
+#[tauri::command]
+pub async fn remove_cmd_autorun(
+    app: tauri::AppHandle,
+) -> Result<jdeck_core::terminal::TerminalStatus, String> {
+    let store = app.state::<ConfigStore>().inner().clone();
+    blocking(move || jdeck_core::terminal::cmd_autorun::remove(&store)).await?;
+    let status = jdeck_core::terminal::status(&app.state::<ConfigStore>())
+        .map_err(|error| error.to_string())?;
+    Ok(status)
+}
+
+#[tauri::command]
+pub async fn open_java_terminal(app: tauri::AppHandle) -> Result<(), String> {
+    let store = app.state::<ConfigStore>().inner().clone();
+    let source = shim_source(&app).map_err(|error| error.to_string())?;
+    blocking(move || {
+        jdeck_core::shims::deploy(&store, &source)?;
+        jdeck_core::terminal::open(&store)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn scan_jdks(
+    app: tauri::AppHandle,
+    store: tauri::State<'_, ConfigStore>,
+) -> Result<ScanReport, String> {
+    let store = store.inner().clone();
+    let report = blocking(move || scan::scan_and_merge(&store)).await?;
+    notify(
+        &app,
+        &app.state::<ConfigStore>()
+            .load()
+            .map_err(|e| e.to_string())?,
+    );
+    Ok(report)
+}
+
+#[tauri::command]
+pub async fn import_jdk(
+    path: String,
+    app: tauri::AppHandle,
+    store: tauri::State<'_, ConfigStore>,
+) -> Result<Config, String> {
+    let store = store.inner().clone();
+    let config = blocking(move || scan::import(&store, std::path::Path::new(&path))).await?;
+    notify(&app, &config);
+    Ok(config)
+}
+
+#[tauri::command]
+pub async fn activate_jdk(app: tauri::AppHandle, id: String) -> Result<Config, String> {
+    tauri::async_runtime::spawn_blocking(move || activate(&app, &id))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub async fn save_settings(
+    app: tauri::AppHandle,
+    settings: jdeck_core::management::Settings,
+) -> Result<Config, String> {
+    let store = app.state::<ConfigStore>().inner().clone();
+    let executable = std::env::current_exe().map_err(|e| e.to_string())?;
+    let profile = profile_home(&app)?;
+    let config = blocking(move || {
+        jdeck_core::management::save_settings(&store, &settings, &executable, &profile)
+    })
+    .await?;
+    notify(&app, &config);
+    Ok(config)
+}
+
+#[tauri::command]
+pub async fn setup_environment(app: tauri::AppHandle) -> Result<Config, String> {
+    let store = app.state::<ConfigStore>().inner().clone();
+    let source = shim_source(&app).map_err(|e| e.to_string())?;
+    let profile = profile_home(&app)?;
+    let config = blocking(move || {
+        jdeck_core::shims::deploy(&store, &source)?;
+        let receipt = jdeck_core::shims::install_environment(&store, &profile)?;
+        store.update(|config| {
+            if let Some(path) = receipt.backup_path {
+                config.last_environment_backup = Some(path);
+            }
+            Ok(())
+        })
+    })
+    .await?;
+    notify(&app, &config);
+    Ok(config)
+}
+
+#[tauri::command]
+pub async fn remove_jdk(app: tauri::AppHandle, id: String) -> Result<Config, String> {
+    let store = app.state::<ConfigStore>().inner().clone();
+    let result = blocking(move || jdeck_core::management::remove_jdk(&store, &id)).await?;
+    for warning in result.warnings {
+        let _ = app.emit("operation-error", warning);
+    }
+    notify(&app, &result.config);
+    Ok(result.config)
+}
+
+#[tauri::command]
+pub async fn choose_directory() -> Result<Option<String>, String> {
+    blocking(|| {
+        jdeck_core::desktop::choose_directory()
+            .map(|path| path.map(|path| path.to_string_lossy().into_owned()))
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn open_jdk_directory(app: tauri::AppHandle, id: String) -> Result<(), String> {
+    let config = app
+        .state::<ConfigStore>()
+        .load()
+        .map_err(|e| e.to_string())?;
+    let path = config
+        .jdks
+        .into_iter()
+        .find(|jdk| jdk.id == id)
+        .ok_or("Unknown JDK")?
+        .path;
+    blocking(move || {
+        if !path.is_dir() {
+            return Err(jdeck_core::Error::Invalid(
+                "JDK directory is missing".into(),
+            ));
+        }
+        jdeck_core::desktop::open_directory(&path)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn verify_java(app: tauri::AppHandle) -> Result<String, String> {
+    let store = app.state::<ConfigStore>().inner().clone();
+    blocking(move || {
+        use std::io::{Read, Seek};
+        let config = store.load()?;
+        let id = config
+            .global_jdk_id
+            .ok_or_else(|| jdeck_core::Error::Invalid("Select a JDK first".into()))?;
+        let mut capture = tempfile::tempfile()?;
+        let mut child = jdeck_core::platform::java_command(
+            &store
+                .home()
+                .join("shims")
+                .join(format!("java{}", std::env::consts::EXE_SUFFIX)),
+        )
+        .arg("-version")
+        .env("JDECK_JAVA_VERSION", id)
+        .env("JDECK_HOME", store.home())
+        .stdin(std::process::Stdio::null())
+        .stdout(capture.try_clone()?)
+        .stderr(capture.try_clone()?)
+        .spawn()?;
+        let start = std::time::Instant::now();
+        loop {
+            if let Some(status) = child.try_wait()? {
+                capture.rewind()?;
+                let mut text = String::new();
+                capture.take(65536).read_to_string(&mut text)?;
+                if !status.success() {
+                    return Err(jdeck_core::Error::Invalid(text));
+                }
+                return Ok(text);
+            }
+            if start.elapsed().as_secs() >= 8 {
+                child.kill()?;
+                child.wait()?;
+                return Err(jdeck_core::Error::Invalid(
+                    "Java verification timed out".into(),
+                ));
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+    })
+    .await
+}
+
+#[tauri::command]
+pub fn quit_app(app: tauri::AppHandle) {
+    crate::jobs::request_exit(&app);
+}
+
+#[tauri::command]
+pub async fn search_packages(
+    app: tauri::AppHandle,
+    query: jdeck_core::download::CatalogQuery,
+) -> Result<Vec<jdeck_core::download::Package>, String> {
+    let store = app.state::<ConfigStore>().inner().clone();
+    let request = crate::jobs::RequestGuard::new(&app)?;
+    let cancel = request.cancel.clone();
+    blocking(move || {
+        let _request = request;
+        jdeck_core::download::catalog(&store, &query, &cancel)
+    })
+    .await
+}
+#[tauri::command]
+pub async fn doctor_report(app: tauri::AppHandle) -> Result<jdeck_core::doctor::Report, String> {
+    let store = app.state::<ConfigStore>().inner().clone();
+    let profile = profile_home(&app)?;
+    blocking(move || jdeck_core::doctor::diagnose(&store, &profile)).await
+}
+#[tauri::command]
+pub async fn doctor_fix(app: tauri::AppHandle, id: String) -> Result<Config, String> {
+    let store = app.state::<ConfigStore>().inner().clone();
+    let profile = profile_home(&app)?;
+    let source = shim_source(&app).map_err(|e| e.to_string())?;
+    let config = blocking(move || jdeck_core::doctor::fix(&store, &profile, &source, &id)).await?;
+    notify(&app, &config);
+    Ok(config)
+}
+#[tauri::command]
+pub async fn restore_environment(app: tauri::AppHandle, backup: String) -> Result<Config, String> {
+    let store = app.state::<ConfigStore>().inner().clone();
+    let config =
+        blocking(move || jdeck_core::doctor::restore(&store, std::path::Path::new(&backup)))
+            .await?;
+    notify(&app, &config);
+    Ok(config)
+}

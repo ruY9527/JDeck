@@ -1,0 +1,46 @@
+# Node.js
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.npm/
+
+# 构建产物
+dist/
+target/
+out/
+build/
+
+# Tauri / Rust
+src-tauri/gen/
+src-tauri/binaries/
+src-tauri/target/
+*.rs.bk
+
+# 运行/验证输出
+output/
+*.log
+
+# 环境变量与密钥
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+
+# 编辑器 / 系统
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+# 测试缓存
+.coverage
+coverage/
+.pytest_cache/
+__pycache__/
+*.pyc

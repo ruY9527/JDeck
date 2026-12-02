@@ -1,0 +1,48 @@
+[package]
+name = "jdeck-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[features]
+default = ["manager", "downloads"]
+manager = ["dep:dirs", "dep:tempfile", "dep:fs2", "dep:winreg", "dep:windows-sys", "dep:url"]
+downloads = ["manager", "dep:sha2"]
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+dirs = { version = "6", optional = true }
+tempfile = { version = "3", optional = true }
+fs2 = { version = "0.4", optional = true }
+url = { version = "2", optional = true }
+sha2 = { version = "0.11", optional = true }
+
+[dev-dependencies]
+tempfile = "3"
+
+[target.'cfg(target_os = "windows")'.dependencies]
+winreg = { version = "0.55", optional = true }
+windows-sys = { version = "0.61.2", optional = true, features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_Ioctl", "Win32_UI_WindowsAndMessaging", "Win32_Security"] }
+
+[[example]]
+name = "scan"
+required-features = ["manager"]
+
+[[example]]
+name = "shim_hot_switch"
+required-features = ["manager"]
+
+[[test]]
+name = "config_and_scan"
+required-features = ["manager"]
+
+[[example]]
+name = "validate_m4"
+required-features = ["downloads"]
+
+[[example]]
+name = "validate_cmd_switch"
+required-features = ["manager"]
