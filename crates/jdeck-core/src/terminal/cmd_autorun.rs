@@ -9,7 +9,9 @@
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
+#[cfg(windows)]
 const HOOK_NAME: &str = "jdeck-cmd-init.cmd";
+#[cfg(windows)]
 const RECEIPT_NAME: &str = "cmd-integration-receipt.json";
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq, Eq)]
@@ -20,6 +22,7 @@ pub struct CmdStatus {
     pub cmd_autorun_other_profile: Option<String>,
 }
 
+#[cfg(windows)]
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 struct CmdReceipt {
     schema_version: u32,
@@ -105,6 +108,7 @@ pub fn detect_conflicts_from_text(text: &str) -> Vec<String> {
         .collect()
 }
 
+#[cfg(windows)]
 fn hook_path(home: &Path) -> crate::Result<String> {
     let path = home.join(HOOK_NAME);
     let text = path
@@ -119,6 +123,7 @@ fn hook_path(home: &Path) -> crate::Result<String> {
 }
 
 /// The managed script never embeds the home path; `%~dp0` resolves it at runtime.
+#[cfg(windows)]
 fn hook_contents(home: &Path) -> crate::Result<String> {
     let shims = home.join("shims");
     let shims_text = shims
@@ -135,6 +140,7 @@ fn hook_contents(home: &Path) -> crate::Result<String> {
     .join("\r\n"))
 }
 
+#[cfg(windows)]
 fn append_entry(before: Option<&str>, hook: &str) -> String {
     let entry = format!("if exist \"{hook}\" call \"{hook}\"");
     match before {
@@ -144,6 +150,7 @@ fn append_entry(before: Option<&str>, hook: &str) -> String {
 }
 
 /// Strip any previously installed JDeck hook when the user asks to retarget.
+#[cfg(windows)]
 fn without_jdeck_hooks(text: &str) -> String {
     text.split(" & ")
         .filter(|segment| !segment.to_lowercase().contains(HOOK_NAME))
@@ -151,6 +158,7 @@ fn without_jdeck_hooks(text: &str) -> String {
         .join(" & ")
 }
 
+#[cfg(windows)]
 fn find_hook_path(text: &str) -> Option<String> {
     let mut search = 0;
     while let Some(offset) = text[search..].find(HOOK_NAME) {
@@ -168,10 +176,12 @@ fn find_hook_path(text: &str) -> Option<String> {
     None
 }
 
+#[cfg(windows)]
 fn same_path(a: &Path, b: &Path) -> bool {
     crate::model::platform_path_key(a) == crate::model::platform_path_key(b)
 }
 
+#[cfg(windows)]
 fn stamp() -> crate::Result<String> {
     Ok(std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -180,7 +190,7 @@ fn stamp() -> crate::Result<String> {
         .to_string())
 }
 
-#[cfg(test)]
+#[cfg(all(test, windows))]
 mod pure_tests {
     use super::*;
 
