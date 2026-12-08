@@ -276,11 +276,15 @@ mod win {
     const MACHINE_ENVIRONMENT: &str =
         "SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment";
 
-    fn open_key(root: winreg::HKEY, path: &str, create: bool) -> Result<RegKey> {
+    fn open_key_readonly(root: winreg::HKEY, path: &str) -> Result<RegKey> {
+        RegKey::predef(root).open_subkey(path).map_err(Into::into)
+    }
+
+    fn open_key_writable(root: winreg::HKEY, path: &str, create: bool) -> Result<RegKey> {
         // winreg 0.55's open_subkey() is KEY_READ-only. The Command Processor key
         // normally already exists (e.g. an Anaconda/other AutoRun hook), so a
         // read-only handle would make set_raw_value fail with ERROR_ACCESS_DENIED
-        // (os error 5). Always open an existing key with write access.
+        // (os error 5). Request write access only for install/remove mutations.
         match RegKey::predef(root).open_subkey_with_flags(path, KEY_READ | KEY_SET_VALUE) {
             Ok(key) => Ok(key),
             Err(error) if create && error.kind() == std::io::ErrorKind::NotFound => {
@@ -390,7 +394,13 @@ mod win {
     }
 
     fn user_path_has_shims(store: &ConfigStore) -> Result<bool> {
-        let key = open_key(HKEY_CURRENT_USER, USER_ENVIRONMENT, false)?;
+        let key = match open_key_readonly(HKEY_CURRENT_USER, USER_ENVIRONMENT) {
+            Ok(key) => key,
+            Err(crate::Error::Io(source)) if source.kind() == std::io::ErrorKind::NotFound => {
+                return Ok(false);
+            }
+            Err(error) => return Err(error),
+        };
         let text = text_of(&read_value(&key, "Path")?)?;
         let shims = store.home().join("shims");
         Ok(text
@@ -430,13 +440,14 @@ mod win {
     }
 
     pub fn detect(store: &ConfigStore) -> Result<CmdStatus> {
-        match open_key(HKEY_CURRENT_USER, COMMAND_PROCESSOR, false) {
+        match open_key_readonly(HKEY_CURRENT_USER, COMMAND_PROCESSOR) {
             Ok(key) => detect_in_key(store, &key),
             // A fresh Windows profile may have no Command Processor key at all.
             // That means "not installed", not a failed status query.
             Err(crate::Error::Io(source)) if source.kind() == std::io::ErrorKind::NotFound => {
                 Ok(CmdStatus {
                     machine_path_conflicts: machine_conflicts(),
+                    user_path_has_shims: user_path_has_shims(store)?,
                     ..CmdStatus::default()
                 })
             }
@@ -452,7 +463,7 @@ mod win {
             machine_path_conflicts: conflicts,
             ..CmdStatus::default()
         };
-        let key = open_key(HKEY_CURRENT_USER, COMMAND_PROCESSOR, false);
+        let key = open_key_readonly(HKEY_CURRENT_USER, COMMAND_PROCESSOR);
         match key.and_then(|key| {
             let value = read_value(&key, "AutoRun")?;
             let text = text_of(&value)?;
@@ -538,16 +549,18 @@ mod win {
             after: after.clone(),
         };
         let backup_path = save_backup(home, &receipt)?;
-        fs::write(
-            home.join(RECEIPT_NAME),
-            serde_json::to_vec_pretty(&receipt)?,
-        )?;
         write_value(key, "AutoRun", &after)?;
         if read_value(key, "AutoRun")? != after {
             return Err(Error::Invalid(
                 "CMD AutoRun verification failed. Inspect the saved backup before retrying.".into(),
             ));
         }
+        // Only persist the active receipt after the registry write and read-back succeed,
+        // so a failed write never leaves a stale receipt claiming installation succeeded.
+        fs::write(
+            home.join(RECEIPT_NAME),
+            serde_json::to_vec_pretty(&receipt)?,
+        )?;
         Ok(InstallOutcome {
             changed: true,
             backup_path: Some(backup_path),
@@ -560,7 +573,7 @@ mod win {
         shim_source: &Path,
         replace_other: bool,
     ) -> Result<InstallOutcome> {
-        let key = open_key(HKEY_CURRENT_USER, COMMAND_PROCESSOR, true)?;
+        let key = open_key_writable(HKEY_CURRENT_USER, COMMAND_PROCESSOR, true)?;
         install_in_key(store, shim_source, replace_other, &key)
     }
 
@@ -590,7 +603,7 @@ mod win {
     }
 
     pub fn remove(store: &ConfigStore) -> Result<()> {
-        let key = open_key(HKEY_CURRENT_USER, COMMAND_PROCESSOR, false)?;
+        let key = open_key_writable(HKEY_CURRENT_USER, COMMAND_PROCESSOR, false)?;
         remove_in_key(store, &key)
     }
 
@@ -622,7 +635,10 @@ mod win {
             /// winreg's plain open_subkey() is read-only, so this exercises the
             /// write-access path that failed against a pre-existing Command Processor key.
             fn reopen(&self) -> RegKey {
-                open_key(HKEY_CURRENT_USER, &self.name, false).unwrap()
+                open_key_writable(HKEY_CURRENT_USER, &self.name, false).unwrap()
+            }
+            fn reopen_readonly(&self) -> RegKey {
+                open_key_readonly(HKEY_CURRENT_USER, &self.name).unwrap()
             }
         }
         impl Drop for IsolatedKey {
@@ -804,6 +820,17 @@ mod win {
             fs::write(&shim, b"fixture").unwrap();
             assert!(install_in_key(&store, &shim, false, &iso.key).is_err());
             assert!(value_text(&iso.key).is_none());
+        }
+
+        #[test]
+        fn detect_works_with_readonly_handle_and_failed_write_leaves_no_receipt() {
+            let iso = IsolatedKey::new("readonly");
+            let fixture = Fixture::new("readonly", "home-a");
+            let readonly = iso.reopen_readonly();
+            let status = detect_in_key(&fixture.store, &readonly).unwrap();
+            assert!(!status.cmd_autorun_installed);
+            assert!(install_in_key(&fixture.store, &fixture.shim, false, &readonly).is_err());
+            assert!(!fixture.store.home().join(RECEIPT_NAME).exists());
         }
     }
 }

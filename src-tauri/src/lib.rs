@@ -10,6 +10,15 @@ pub fn run() {
             use tauri::Manager;
             let store = ConfigStore::user_default()?;
             store.initialize()?;
+            let Some(instance_lock) = jdeck_core::desktop::InstanceLock::try_acquire(&store)?
+            else {
+                if let Some(window) = app.get_webview_window("main") {
+                    let _ = window.hide();
+                }
+                app.handle().exit(0);
+                return Ok(());
+            };
+            app.manage(instance_lock);
             app.manage(store);
             app.manage(jobs::Runtime::default());
             tray::create(app)?;
@@ -67,7 +76,10 @@ pub fn run() {
         .run(|app, event| {
             use tauri::Manager;
             if let tauri::RunEvent::ExitRequested { api, .. } = event {
-                if app.state::<jobs::Runtime>().active() {
+                if app
+                    .try_state::<jobs::Runtime>()
+                    .is_some_and(|runtime| runtime.active())
+                {
                     api.prevent_exit();
                     jobs::request_exit(app);
                 }

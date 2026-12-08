@@ -1255,5 +1255,17 @@ CMD 普通窗口切换根因修复的**代码、门禁、隔离测试、CMD 语�
 
 ### 状态
 
-修复版 debug 已重启（PID 41748，构建哈希 `05542a12b980`），待用户再次点击「一键接入」确认。发布产物（NSIS/MSI/便携包）仍是修复前构建，需重新打包后才含此修复——见后续记录。
+修复版 debug 已重启（PID 41748，构建哈希 `05542a12b980`），待用户再次点击「一键接入」确认。
+
+### 发布产物重打包（含此修复，全部退出 0）
+
+后台执行 `node scripts/prepare-shim.mjs` + `.\scripts\package-portable.ps1 -Build` + `npm run tauri -- build --bundles nsis,msi -- --offline --locked`，三步 EXIT 均为 0（日志 `output/verification/repack-autorun-fix.log`）。`node scripts/verify-bundle.mjs --target=x86_64-pc-windows-msvc --host` 退出 0：shim 406,528 字节、2 个安装包校验通过，清单 `target/release/bundle/SHA256SUMS-x86_64-pc-windows-msvc.txt`。
+
+| 产物 | 大小（字节） | SHA-256 |
+| --- | --- | --- |
+| `output/portable/JDeck_0.1.0_x86_64-pc-windows-msvc_portable_84852d12600f.zip` | 2,488,460 | `0eff114c3dad9e3b2f126ea9baae22305ef33315ff30fdea0edd26a5a38dd109` |
+| `target/release/bundle/nsis/JDeck_0.1.0_x64-setup.exe` | 1,850,186 | `4183b34c511a9e946171969edab6fde681c4ad36c713e0551596229d972cc0ca` |
+| `target/release/bundle/msi/JDeck_0.1.0_x64_en-US.msi` | 2,859,008 | `17bf0b1bfc466a464a5550f06da6b112b900190cf8533480e03eecf567d967cb` |
+
+发布产物现已全部包含 winreg 只读句柄修复；修复前的便携包 `..._dc09da4566ed.zip` 保留可追溯但不再作为交付版。真机 GUI 点击确认仍留用户实测。
 

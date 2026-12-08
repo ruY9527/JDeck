@@ -94,6 +94,12 @@ pub fn diagnose(store: &ConfigStore, profile: &Path) -> Result<Report> {
     let entries: Vec<_> =
         std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()).collect();
     inspect_process(&entries, &shims, &mut checks);
+    #[cfg(target_os = "windows")]
+    {
+        let cmd = crate::terminal::cmd_autorun::detect(store)
+            .unwrap_or_else(|_| crate::terminal::cmd_autorun::detect_global_for_doctor());
+        inspect_machine_path_conflicts(&cmd, &mut checks);
+    }
     let current = store.home().join("current");
     let target = config
         .jdks
@@ -278,33 +284,40 @@ fn inspect_process(entries: &[PathBuf], shims: &Path, checks: &mut Vec<Check>) {
         });
         let conflict = oracle.is_some_and(|position| shim_pos.is_none_or(|shim| position < shim));
         checks.push(check("oracle-javapath", !conflict, false, "Oracle javapath 抢占", "若 Oracle\\Java\\javapath 位于 JDeck shims 之前，请在 Windows 环境变量面板手动降低其优先级；自动修复不更改系统级 PATH。".into(), false));
+    }
+}
 
-        let cmd = crate::terminal::cmd_autorun::detect_global_for_doctor();
-        if !cmd.machine_path_conflicts.is_empty() {
-            let list = cmd.machine_path_conflicts.join("；");
-            let detail = if cmd.cmd_autorun_installed {
-                format!("系统级 Machine PATH 中的 Java 目录：{list}。普通 CMD 已被 JDeck 接入并实时跟随切换；但 PowerShell / Git Bash / IDE 仍可能命中这些目录。需彻底根治时，请备份后以管理员身份编辑系统环境变量 Path，仅删除确认的 JDK 冲突项，并重启相关程序。")
-            } else {
-                format!("系统级 Machine PATH 中的 Java 目录：{list}。它们位于所有用户 PATH 之前，导致新开的普通 CMD 直接命中旧 JDK。免管理员处理：到「已安装」页点击「一键接入所有普通 CMD」，JDeck 会用 CMD AutoRun 在进程启动时把 shims 前置，切换即时生效。PowerShell / Git Bash / IDE 若要根治，请备份后以管理员身份编辑系统环境变量 Path，仅删除确认的 JDK 冲突项。")
-            };
-            checks.push(check(
-                "machine-path",
-                false,
-                false,
-                "系统级 PATH 抢占",
-                detail,
-                false,
-            ));
+#[cfg(target_os = "windows")]
+fn inspect_machine_path_conflicts(
+    cmd: &crate::terminal::cmd_autorun::CmdStatus,
+    checks: &mut Vec<Check>,
+) {
+    if !cmd.machine_path_conflicts.is_empty() {
+        let list = cmd.machine_path_conflicts.join("；");
+        let detail = if cmd.cmd_autorun_installed {
+            format!("系统级 Machine PATH 中的 Java 目录：{list}。当前 JDeck 目录已接入普通 CMD，新开 CMD 会实时跟随切换；但 PowerShell / Git Bash / IDE 仍可能命中这些目录。需彻底根治时，请备份后以管理员身份编辑系统环境变量 Path，仅删除确认的 JDK 冲突项，并重启相关程序。")
+        } else if let Some(other) = &cmd.cmd_autorun_other_profile {
+            format!("系统级 Machine PATH 中的 Java 目录：{list}。检测到 CMD AutoRun 指向其他/旧的 JDeck 目录（{other}），当前 JDeck 的切换不会在普通 CMD 中生效。免管理员处理：到「已安装」页点击「更新为当前 JDeck 目录」。PowerShell / Git Bash / IDE 若要根治，请备份后以管理员身份编辑系统环境变量 Path，仅删除确认的 JDK 冲突项。")
         } else {
-            checks.push(check(
-                "machine-path",
-                true,
-                false,
-                "系统级 PATH 抢占",
-                "Machine PATH 中未发现硬编码的 JDK bin / jre\\bin / Oracle javapath 目录。".into(),
-                false,
-            ));
-        }
+            format!("系统级 Machine PATH 中的 Java 目录：{list}。它们位于所有用户 PATH 之前，导致新开的普通 CMD 直接命中旧 JDK。免管理员处理：到「已安装」页点击「一键接入所有普通 CMD」，JDeck 会用 CMD AutoRun 在进程启动时把 shims 前置，切换即时生效。PowerShell / Git Bash / IDE 若要根治，请备份后以管理员身份编辑系统环境变量 Path，仅删除确认的 JDK 冲突项。")
+        };
+        checks.push(check(
+            "machine-path",
+            false,
+            false,
+            "系统级 PATH 抢占",
+            detail,
+            false,
+        ));
+    } else {
+        checks.push(check(
+            "machine-path",
+            true,
+            false,
+            "系统级 PATH 抢占",
+            "Machine PATH 中未发现硬编码的 JDK bin / jre\\bin / Oracle javapath 目录。".into(),
+            false,
+        ));
     }
 }
 
@@ -414,5 +427,24 @@ mod tests {
         assert!(checks.iter().any(|c| c.id == "shell-java-home"
             && matches!(c.status, Status::Warning)
             && !c.can_fix));
+    }
+
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn machine_path_doctor_distinguishes_stale_profile_from_connected_current_profile() {
+        let mut checks = vec![];
+        inspect_machine_path_conflicts(
+            &crate::terminal::cmd_autorun::CmdStatus {
+                machine_path_conflicts: vec![r"D:\software_env\jdk21\bin".into()],
+                user_path_has_shims: false,
+                cmd_autorun_installed: false,
+                cmd_autorun_other_profile: Some(r"C:\old-jdeck".into()),
+            },
+            &mut checks,
+        );
+        let item = checks.iter().find(|c| c.id == "machine-path").unwrap();
+        assert!(matches!(item.status, Status::Warning));
+        assert!(item.detail.contains(r"C:\old-jdeck"));
+        assert!(item.detail.contains("更新为当前 JDeck 目录"));
     }
 }
