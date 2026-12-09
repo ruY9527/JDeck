@@ -28,13 +28,15 @@ try {
     $target = ((& rustc -vV) | Select-String '^host: (.+)$').Matches.Groups[1].Value
     if ($target -notin @('x86_64-pc-windows-msvc','aarch64-pc-windows-msvc')) { throw "Unsupported target: $target" }
     $source = Join-Path $targetDirectory 'release/jdeck.exe'
-    $shim = Join-Path $targetDirectory 'release/jdeck-shim'
-    if (-not (Test-Path -LiteralPath $source -PathType Leaf) -or -not (Test-Path -LiteralPath $shim -PathType Leaf)) { throw 'Run package-portable.ps1 -Build first.' }
+    $shim = Join-Path $targetDirectory "$target/release/jdeck-shim.exe"
+    $cli = Join-Path $targetDirectory "$target/release/jdeck-cli.exe"
+    if (-not (Test-Path -LiteralPath $source -PathType Leaf) -or -not (Test-Path -LiteralPath $shim -PathType Leaf) -or -not (Test-Path -LiteralPath $cli -PathType Leaf)) { throw 'Run package-portable.ps1 -Build first.' }
     # Single quotes inside the JS snippet survive the native command-line quoting on Windows PowerShell 5.1.
-    $check = "import { verifyLauncher } from './scripts/bundle-utils.mjs'; verifyLauncher(process.argv[1],process.argv[3]); verifyLauncher(process.argv[2],process.argv[3]);"
-    & node --input-type=module -e $check $source $shim $target
+    $check = "import { verifyLauncher } from './scripts/bundle-utils.mjs'; for (const file of process.argv.slice(1,4)) verifyLauncher(file,process.argv[4]);"
+    & node --input-type=module -e $check $source $shim $cli $target
     if ($LASTEXITCODE -ne 0) { throw 'Native executable architecture verification failed.' }
     if ((Get-FileHash -LiteralPath $shim -Algorithm SHA256).Hash -ne (Get-FileHash -LiteralPath 'src-tauri/binaries/jdeck-shim' -Algorithm SHA256).Hash) { throw 'Release Shim is stale.' }
+    if ((Get-FileHash -LiteralPath $cli -Algorithm SHA256).Hash -ne (Get-FileHash -LiteralPath 'src-tauri/binaries/jdeck-cli' -Algorithm SHA256).Hash) { throw 'Release CLI is stale.' }
     $version = (Get-Content -LiteralPath package.json -Raw -Encoding utf8 | ConvertFrom-Json).version
     $hash = (Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash.Substring(0,12).ToLowerInvariant()
     $name = "JDeck_${version}_${target}_portable_${hash}"
@@ -44,6 +46,8 @@ try {
     # Only generated files at a fresh content-addressed destination are written.
     Copy-Item -LiteralPath $source -Destination (Join-Path $directory 'JDeck.exe')
     Copy-Item -LiteralPath $shim -Destination (Join-Path $directory 'jdeck-shim')
+    # Keep the CLI source beside jdeck-shim; the GUI atomically deploys it as data/profile/shims/jdeck.exe.
+    Copy-Item -LiteralPath $cli -Destination (Join-Path $directory 'jdeck-cli')
     Copy-Item -LiteralPath LICENSE -Destination (Join-Path $directory 'LICENSE')
     $launcher = @('@echo off','setlocal','set "JDECK_HOME=%~dp0data\profile"','set "WEBVIEW2_USER_DATA_FOLDER=%~dp0data\webview"','start "" "%~dp0JDeck.exe"','endlocal') -join "`r`n"
     [IO.File]::WriteAllText((Join-Path $directory 'Start-JDeck.cmd'),$launcher+"`r`n",[Text.ASCIIEncoding]::new())
@@ -51,10 +55,11 @@ try {
 JDeck portable release
 
 Extract this entire folder to a writable local directory. Double-click Start-JDeck.cmd.
-JDeck.exe and jdeck-shim must stay together. WebView2 Runtime is required.
+JDeck.exe, jdeck-shim and jdeck-cli must stay together. WebView2 Runtime is required.
 Configuration and WebView data stay in data/ beside the application.
 Scan or import your installed JDKs and select a default version.
 Use Open Java CMD in Installed to open a shell connected to this profile.
+After activation, data/profile/shims/jdeck.exe provides ls, current, use, local, projects and doctor.
 Ordinary existing CMD windows need their PATH connected once before hot switching.
 Closing the main window may leave JDeck in the tray; use tray Quit to exit completely.
 

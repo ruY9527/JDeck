@@ -1,0 +1,8 @@
+{
+  "schemaVersion": "aegis.schema.v0",
+  "affectedLayers": ["jdeck-core", "jdeck-cli", "jdeck-shim", "tauri-ipc", "react-ui", "release-scripts"],
+  "owners": ["crates/jdeck-core/src/projects.rs", "crates/jdeck-core/src/terminal/powershell_profile.rs", "crates/jdeck-core/src/maven.rs", "crates/jdeck-cli"],
+  "invariants": ["schema_version=1", "offline locked dependencies", "atomic writes and compare-before-restore", "existing tests preserved", "no real user configuration writes in tests"],
+  "compatBoundary": "v0.1.0 config.json remains readable; new manifest field uses serde default; shim no-default-features dependency tree remains minimal.",
+  "nonGoals": ["new external dependencies", "Git commit/push", "real installer installation during automated tests"]
+}

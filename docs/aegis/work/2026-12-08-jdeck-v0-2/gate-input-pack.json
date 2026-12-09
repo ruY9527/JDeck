@@ -1,0 +1,12 @@
+{
+  "schemaVersion": "aegis.schema.v0",
+  "baselineRefs": [
+    "plan/V0_2_PLAN.md",
+    "plan/JDeck_Plan.md",
+    "plan/PROGRESS.md"
+  ],
+  "impactStatement": "docs/aegis/work/2026-12-08-jdeck-v0-2/impact-statement-draft.json",
+  "compatPlan": "v0.1.0 config.json remains readable; new manifest field uses serde default; shim no-default-features dependency tree remains minimal.",
+  "retirementPlan": "not-applicable-no-old-public-contract-retired",
+  "evidenceBundle": []
+}

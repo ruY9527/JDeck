@@ -15,15 +15,16 @@ if (metadata.status !== 0) throw new Error(metadata.error?.message || metadata.s
 const targetRoot = JSON.parse(metadata.stdout).target_directory;
 const profile = debug ? "debug" : "release";
 const directory = resolve(targetRoot, process.argv.includes("--host") ? "" : target, profile);
-const source = verifyLauncher(join(root, "src-tauri/binaries/jdeck-shim"), target);
+const prepared = ["jdeck-shim", "jdeck-cli"].map((name) => ({ name, source: verifyLauncher(join(root, "src-tauri/binaries", name), target) }));
 const bundle = join(directory, "bundle");
-const resources = target.includes("windows") ? [join(directory, "jdeck-shim")] : readdirSync(join(bundle, "macos"))
-  .filter((name) => name.endsWith(".app")).map((name) => join(bundle, "macos", name, "Contents/Resources/jdeck-shim"));
-if (resources.length !== 1) throw new Error("Expected exactly one packaged launcher");
+const resources = target.includes("windows") ? prepared.map(({ name }) => join(directory, name)) : readdirSync(join(bundle, "macos"))
+  .filter((name) => name.endsWith(".app")).flatMap((name) => prepared.map(({ name: resource }) => join(bundle, "macos", name, "Contents/Resources", resource)));
+if (resources.length !== prepared.length) throw new Error("Expected exactly one packaged Shim and CLI");
 for (const resource of resources) {
-  if (!verifyLauncher(resource, target).equals(source)) throw new Error(`Packaged launcher differs from prepared resource: ${resource}`);
+  const item = prepared.find(({ name }) => resource.endsWith(name));
+  if (!item || !verifyLauncher(resource, target).equals(item.source)) throw new Error(`Packaged resource differs from prepared resource: ${resource}`);
 }
-console.log(`Verified ${target} packaged launcher (${source.length} bytes)`);
+console.log(`Verified ${target} packaged Shim and CLI (${prepared.map(({ source }) => source.length).join(" + ")} bytes)`);
 if (!process.argv.includes("--staged-only")) {
   function walk(path) {
     return readdirSync(path, { withFileTypes: true }).flatMap((entry) => entry.isDirectory() ? walk(join(path, entry.name)) : [join(path, entry.name)]);

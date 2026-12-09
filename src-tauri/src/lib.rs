@@ -12,6 +12,8 @@ pub fn run() {
             store.initialize()?;
             let Some(instance_lock) = jdeck_core::desktop::InstanceLock::try_acquire(&store)?
             else {
+                #[cfg(target_os = "windows")]
+                jdeck_core::desktop::focus_existing_jdeck_window();
                 if let Some(window) = app.get_webview_window("main") {
                     let _ = window.hide();
                 }
@@ -49,9 +51,20 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::load_config,
+            commands::list_projects,
+            commands::inspect_project,
+            commands::bind_project,
+            commands::unbind_project,
+            commands::open_project_directory,
+            commands::maven_status,
+            commands::update_maven_settings,
+            commands::list_maven_backups,
+            commands::restore_maven_backup,
             commands::terminal_status,
             commands::install_cmd_autorun,
             commands::remove_cmd_autorun,
+            commands::install_powershell_profile,
+            commands::remove_powershell_profile,
             commands::open_java_terminal,
             commands::scan_jdks,
             commands::import_jdk,

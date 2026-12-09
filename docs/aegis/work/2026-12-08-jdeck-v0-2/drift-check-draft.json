@@ -1,0 +1,11 @@
+{
+  "schemaVersion": "aegis.schema.v0",
+  "taskId": "2026-12-08-jdeck-v0-2",
+  "taskIntentRef": "docs/aegis/work/2026-12-08-jdeck-v0-2/task-intent-draft.json",
+  "baselineRefs": ["plan/V0_2_PLAN.md", "plan/JDeck_Plan.md", "plan/PROGRESS.md"],
+  "scopeStatus": "verified",
+  "compatStatus": "verified",
+  "retirementStatus": "not-applicable-no-old-public-contract-retired",
+  "newRiskSignals": [],
+  "decision": "continue"
+}

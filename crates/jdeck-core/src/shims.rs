@@ -31,6 +31,8 @@ pub struct Activation {
 struct Manifest {
     schema_version: u32,
     tools: Vec<String>,
+    #[serde(default)]
+    cli: bool,
 }
 
 pub(crate) fn operation_lock(store: &ConfigStore) -> Result<fs::File> {
@@ -51,6 +53,16 @@ pub(crate) fn operation_lock(store: &ConfigStore) -> Result<fs::File> {
 fn executable_name(name: &str) -> String {
     format!("{name}{}", std::env::consts::EXE_SUFFIX)
 }
+fn companion_cli(executable: &Path) -> Option<PathBuf> {
+    let directory = executable.parent()?;
+    [
+        directory.join("jdeck-cli"),
+        directory.join(executable_name("jdeck-cli")),
+    ]
+    .into_iter()
+    .find(|candidate| candidate.is_file())
+}
+
 fn tools() -> Vec<String> {
     JAVA_TOOLS
         .iter()
@@ -71,10 +83,13 @@ fn validate_shim_directory(directory: &Path) -> Result<()> {
             "Unrecognized shim deployment manifest".into(),
         ));
     }
-    let allowed: Vec<String> = tools()
+    let mut allowed: Vec<String> = tools()
         .into_iter()
         .chain([executable_name("jdeck-shim"), ".jdeck-shims.json".into()])
         .collect();
+    if manifest.cli {
+        allowed.push(executable_name("jdeck"));
+    }
     for entry in fs::read_dir(directory)? {
         let entry = entry?;
         if !allowed
@@ -107,6 +122,14 @@ pub fn deploy(store: &ConfigStore, executable: &Path) -> Result<Deployment> {
     if !executable.is_file() || executable.metadata()?.len() == 0 {
         return Err(Error::Invalid("Shim executable is missing or empty".into()));
     }
+    let mut cli = companion_cli(&executable)
+        .map(|path| path.canonicalize())
+        .transpose()?;
+    if let Some(path) = &cli {
+        if path.metadata()?.len() == 0 {
+            return Err(Error::Invalid("CLI executable is empty".into()));
+        }
+    }
     let directory = store.home().join("shims");
     if fs::symlink_metadata(&directory).is_ok() {
         if fs::symlink_metadata(&directory)?.file_type().is_symlink() {
@@ -115,12 +138,25 @@ pub fn deploy(store: &ConfigStore, executable: &Path) -> Result<Deployment> {
             ));
         }
         validate_shim_directory(&directory)?;
+        let manifest: Manifest =
+            serde_json::from_slice(&fs::read(directory.join(".jdeck-shims.json"))?)?;
+        if cli.is_none() && manifest.cli {
+            cli = Some(directory.join(executable_name("jdeck")).canonicalize()?);
+        }
         let bytes = fs::read(&executable)?;
         let all_files = std::iter::once(executable_name("jdeck-shim")).chain(tools());
-        if all_files
+        let shims_match = all_files
             .into_iter()
-            .all(|name| fs::read(directory.join(name)).is_ok_and(|existing| existing == bytes))
-        {
+            .all(|name| fs::read(directory.join(name)).is_ok_and(|existing| existing == bytes));
+        let cli_matches = match &cli {
+            Some(source) => {
+                manifest.cli
+                    && fs::read(directory.join(executable_name("jdeck")))
+                        .is_ok_and(|existing| fs::read(source).is_ok_and(|bytes| existing == bytes))
+            }
+            None => !manifest.cli,
+        };
+        if shims_match && cli_matches {
             return Ok(Deployment {
                 changed: false,
                 directory,
@@ -133,6 +169,9 @@ pub fn deploy(store: &ConfigStore, executable: &Path) -> Result<Deployment> {
         .tempdir_in(store.home())?;
     let master = stage.path().join(executable_name("jdeck-shim"));
     fs::copy(executable, &master)?;
+    if let Some(source) = &cli {
+        fs::copy(source, stage.path().join(executable_name("jdeck")))?;
+    }
     for name in JAVA_TOOLS {
         let destination = stage.path().join(executable_name(name));
         #[cfg(target_os = "windows")]
@@ -147,6 +186,7 @@ pub fn deploy(store: &ConfigStore, executable: &Path) -> Result<Deployment> {
         serde_json::to_vec_pretty(&Manifest {
             schema_version: 1,
             tools: tools(),
+            cli: cli.is_some(),
         })?,
     )?;
     let backup = unique_path(store.home(), ".shims-previous")?;
@@ -555,6 +595,41 @@ mod tests {
         fs::create_dir(temp.path().join("current")).unwrap();
         assert!(LinkChange::prepare(temp.path(), &a).is_err());
         assert!(temp.path().join("current").is_dir());
+    }
+
+    #[test]
+    fn deployment_installs_and_updates_the_companion_cli() {
+        let temp = tempfile::tempdir().unwrap();
+        let store = ConfigStore::new(temp.path().join("jdeck"));
+        let shim = temp.path().join(executable_name("jdeck-shim"));
+        let cli = temp.path().join(executable_name("jdeck-cli"));
+        fs::write(&shim, "shim fixture").unwrap();
+        fs::write(&cli, "cli fixture").unwrap();
+        assert!(deploy(&store, &shim).unwrap().changed);
+        let deployed = store.home().join("shims").join(executable_name("jdeck"));
+        assert_eq!(fs::read(&deployed).unwrap(), b"cli fixture");
+        assert!(!deploy(&store, &shim).unwrap().changed);
+        fs::write(&cli, "cli updated").unwrap();
+        assert!(deploy(&store, &shim).unwrap().changed);
+        assert_eq!(fs::read(&deployed).unwrap(), b"cli updated");
+        fs::remove_file(&cli).unwrap();
+        assert!(!deploy(&store, &shim).unwrap().changed);
+        assert_eq!(fs::read(&deployed).unwrap(), b"cli updated");
+    }
+
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn deployment_accepts_extensionless_tauri_cli_resources() {
+        let temp = tempfile::tempdir().unwrap();
+        let store = ConfigStore::new(temp.path().join("jdeck"));
+        let shim = temp.path().join("jdeck-shim");
+        fs::write(&shim, "packaged shim").unwrap();
+        fs::write(temp.path().join("jdeck-cli"), "packaged cli").unwrap();
+        deploy(&store, &shim).unwrap();
+        assert_eq!(
+            fs::read(store.home().join("shims/jdeck.exe")).unwrap(),
+            b"packaged cli"
+        );
     }
 
     #[test]

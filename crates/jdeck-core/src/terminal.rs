@@ -4,6 +4,7 @@ use serde::Serialize;
 use std::{ffi::OsString, path::PathBuf};
 
 pub mod cmd_autorun;
+pub mod powershell_profile;
 
 #[derive(Debug, Serialize)]
 pub struct TerminalStatus {
@@ -13,6 +14,7 @@ pub struct TerminalStatus {
     pub inherited_path_ready: bool,
     pub cmd_connect_command: Option<String>,
     pub cmd: cmd_autorun::CmdStatus,
+    pub powershell: powershell_profile::PowerShellStatus,
 }
 
 pub fn session_path(store: &ConfigStore, inherited: &std::ffi::OsStr) -> Result<OsString> {
@@ -60,6 +62,12 @@ pub fn status(store: &ConfigStore) -> Result<TerminalStatus> {
         inherited_path_ready,
         cmd_connect_command,
         cmd: cmd_autorun::detect(store)?,
+        powershell: powershell_profile::detect(store).unwrap_or_else(|error| {
+            powershell_profile::PowerShellStatus {
+                error: Some(error.to_string()),
+                ..Default::default()
+            }
+        }),
     })
 }
 

@@ -1,5 +1,5 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
-import type { Config, ScanReport, Settings, CatalogQuery, Package, DownloadProgress, DoctorReport, TerminalStatus } from "./types";
+import type { Config, ScanReport, Settings, CatalogQuery, Package, DownloadProgress, DoctorReport, TerminalStatus, ProjectInspection, ProjectListItem, MavenStatus, MavenBackup, MirrorPreset } from "./types";
 
 async function call<T>(command: string, args?: Record<string, unknown>): Promise<T> {
   if (!isTauri()) throw new Error("请打开 JDeck 桌面应用使用本地 Java 管理功能。");
@@ -8,9 +8,20 @@ async function call<T>(command: string, args?: Record<string, unknown>): Promise
 
 export const api = {
   loadConfig: () => call<Config>("load_config"),
+  listProjects: () => call<ProjectListItem[]>("list_projects"),
+  inspectProject: (path: string) => call<ProjectInspection>("inspect_project", { path }),
+  bindProject: (path: string, jdkId: string, writeVersionFile: boolean) => call<Config>("bind_project", { path, jdkId, writeVersionFile }),
+  unbindProject: (path: string, removeVersionFile: boolean) => call<Config>("unbind_project", { path, removeVersionFile }),
+  openProjectDirectory: (path: string) => call<void>("open_project_directory", { path }),
+  mavenStatus: () => call<MavenStatus>("maven_status"),
+  updateMavenSettings: (preset: MirrorPreset | null, localRepository: string | null) => call<MavenStatus>("update_maven_settings", { preset, localRepository }),
+  listMavenBackups: () => call<MavenBackup[]>("list_maven_backups"),
+  restoreMavenBackup: (id: string) => call<MavenStatus>("restore_maven_backup", { id }),
   terminalStatus: () => call<TerminalStatus>("terminal_status"),
   installCmdAutorun: (replaceOther = false) => call<TerminalStatus>("install_cmd_autorun", { replaceOther }),
   removeCmdAutorun: () => call<TerminalStatus>("remove_cmd_autorun"),
+  installPowerShellProfile: (replaceOther = false) => call<TerminalStatus>("install_powershell_profile", { replaceOther }),
+  removePowerShellProfile: () => call<TerminalStatus>("remove_powershell_profile"),
   openJavaTerminal: () => call<void>("open_java_terminal"),
   scan: () => call<ScanReport>("scan_jdks"),
   importJdk: (path: string) => call<Config>("import_jdk", { path }),

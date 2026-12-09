@@ -37,6 +37,79 @@ pub fn open_directory(path: &Path) -> Result<()> {
     Ok(())
 }
 
+pub fn focus_existing_jdeck_window() -> bool {
+    use std::ptr::{null, null_mut};
+    use windows_sys::Win32::Foundation::{HWND, LPARAM};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        EnumWindows, FindWindowW, GetWindowTextW, GetWindowThreadProcessId, SetForegroundWindow,
+        ShowWindow, SW_RESTORE,
+    };
+
+    fn activate(hwnd: HWND) -> bool {
+        if hwnd.is_null() {
+            return false;
+        }
+        unsafe {
+            ShowWindow(hwnd, SW_RESTORE);
+            SetForegroundWindow(hwnd);
+        }
+        true
+    }
+
+    fn belongs_to_current_process(hwnd: HWND) -> bool {
+        let mut process = 0;
+        unsafe { GetWindowThreadProcessId(hwnd, &mut process) };
+        process == std::process::id()
+    }
+
+    let title = "JDeck\0".encode_utf16().collect::<Vec<_>>();
+    let direct = unsafe { FindWindowW(null(), title.as_ptr()) };
+    if !direct.is_null() && !belongs_to_current_process(direct) {
+        return activate(direct);
+    }
+
+    struct Search {
+        process: u32,
+        title: *const u16,
+        found: HWND,
+    }
+    unsafe extern "system" fn visit(hwnd: HWND, parameter: LPARAM) -> i32 {
+        let search = &mut *(parameter as *mut Search);
+        let mut process = 0;
+        GetWindowThreadProcessId(hwnd, &mut process);
+        if process == search.process {
+            return 1;
+        }
+        let mut text = [0u16; 256];
+        let length = GetWindowTextW(hwnd, text.as_mut_ptr(), text.len() as i32);
+        if length > 0 {
+            let actual = String::from_utf16_lossy(&text[..length as usize]);
+            let expected = {
+                let mut length = 0;
+                while *search.title.add(length) != 0 {
+                    length += 1;
+                }
+                String::from_utf16_lossy(std::slice::from_raw_parts(search.title, length))
+            };
+            if actual == expected {
+                search.found = hwnd;
+                return 0;
+            }
+        }
+        1
+    }
+
+    let mut search = Search {
+        process: std::process::id(),
+        title: title.as_ptr(),
+        found: null_mut(),
+    };
+    unsafe {
+        EnumWindows(Some(visit), &mut search as *mut Search as LPARAM);
+    }
+    activate(search.found)
+}
+
 pub fn set_autostart(enabled: bool, executable: &Path) -> Result<()> {
     let (key, _) = RegKey::predef(HKEY_CURRENT_USER)
         .create_subkey(r"Software\Microsoft\Windows\CurrentVersion\Run")?;

@@ -1,6 +1,8 @@
 use jdeck_core::{
     config::ConfigStore,
+    maven::{MavenBackup, MavenStatus, MirrorPreset},
     model::Config,
+    projects::{ProjectInspection, ProjectListItem},
     scan::{self, ScanReport},
 };
 use tauri::{Emitter, Manager};
@@ -100,10 +102,110 @@ pub fn load_config(store: tauri::State<'_, ConfigStore>) -> Result<Config, Strin
 }
 
 #[tauri::command]
+pub async fn list_projects(
+    store: tauri::State<'_, ConfigStore>,
+) -> Result<Vec<ProjectListItem>, String> {
+    let store = store.inner().clone();
+    blocking(move || jdeck_core::projects::list_projects(&store)).await
+}
+
+#[tauri::command]
+pub async fn inspect_project(path: std::path::PathBuf) -> Result<ProjectInspection, String> {
+    blocking(move || jdeck_core::projects::inspect_project(path)).await
+}
+
+#[tauri::command]
+pub async fn bind_project(
+    app: tauri::AppHandle,
+    path: std::path::PathBuf,
+    jdk_id: String,
+    write_version_file: Option<bool>,
+) -> Result<Config, String> {
+    let store = app.state::<ConfigStore>().inner().clone();
+    let config = blocking(move || {
+        jdeck_core::projects::bind_project(
+            &store,
+            path,
+            &jdk_id,
+            write_version_file.unwrap_or(false),
+        )
+    })
+    .await?;
+    notify(&app, &config);
+    Ok(config)
+}
+
+#[tauri::command]
+pub async fn unbind_project(
+    app: tauri::AppHandle,
+    path: std::path::PathBuf,
+    remove_version_file: Option<bool>,
+) -> Result<Config, String> {
+    let store = app.state::<ConfigStore>().inner().clone();
+    let config = blocking(move || {
+        jdeck_core::projects::unbind_project(&store, path, remove_version_file.unwrap_or(false))
+    })
+    .await?;
+    notify(&app, &config);
+    Ok(config)
+}
+
+#[tauri::command]
+pub async fn maven_status(app: tauri::AppHandle) -> Result<MavenStatus, String> {
+    let profile = profile_home(&app)?;
+    blocking(move || jdeck_core::maven::inspect_maven(&profile)).await
+}
+
+#[tauri::command]
+pub async fn update_maven_settings(
+    app: tauri::AppHandle,
+    preset: Option<MirrorPreset>,
+    local_repository: Option<std::path::PathBuf>,
+) -> Result<MavenStatus, String> {
+    let store = app.state::<ConfigStore>().inner().clone();
+    let profile = profile_home(&app)?;
+    blocking(move || {
+        jdeck_core::maven::update_maven_settings(&store, &profile, preset, local_repository)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn list_maven_backups(
+    store: tauri::State<'_, ConfigStore>,
+) -> Result<Vec<MavenBackup>, String> {
+    let store = store.inner().clone();
+    blocking(move || jdeck_core::maven::list_maven_backups(&store)).await
+}
+
+#[tauri::command]
+pub async fn restore_maven_backup(
+    app: tauri::AppHandle,
+    id: String,
+) -> Result<MavenStatus, String> {
+    let store = app.state::<ConfigStore>().inner().clone();
+    let profile = profile_home(&app)?;
+    blocking(move || jdeck_core::maven::restore_maven_backup(&store, &profile, &id)).await
+}
+
+#[tauri::command]
 pub fn terminal_status(
     store: tauri::State<'_, ConfigStore>,
 ) -> Result<jdeck_core::terminal::TerminalStatus, String> {
     jdeck_core::terminal::status(&store).map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+pub async fn open_project_directory(path: std::path::PathBuf) -> Result<(), String> {
+    blocking(move || {
+        if !path.is_absolute() || !path.is_dir() {
+            return Err(jdeck_core::Error::Invalid(
+                "Project directory is missing".into(),
+            ));
+        }
+        jdeck_core::desktop::open_directory(&path)
+    })
+    .await
 }
 
 #[tauri::command]
@@ -134,6 +236,36 @@ pub async fn remove_cmd_autorun(
     let status = jdeck_core::terminal::status(&app.state::<ConfigStore>())
         .map_err(|error| error.to_string())?;
     Ok(status)
+}
+
+#[tauri::command]
+pub async fn install_powershell_profile(
+    app: tauri::AppHandle,
+    replace_other: Option<bool>,
+) -> Result<jdeck_core::terminal::TerminalStatus, String> {
+    let store = app.state::<ConfigStore>().inner().clone();
+    let source = shim_source(&app).map_err(|error| error.to_string())?;
+    let outcome = blocking(move || {
+        jdeck_core::terminal::powershell_profile::install(
+            &store,
+            &source,
+            replace_other.unwrap_or(false),
+        )
+    })
+    .await?;
+    for warning in outcome.warnings {
+        let _ = app.emit("operation-error", warning);
+    }
+    jdeck_core::terminal::status(&app.state::<ConfigStore>()).map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+pub async fn remove_powershell_profile(
+    app: tauri::AppHandle,
+) -> Result<jdeck_core::terminal::TerminalStatus, String> {
+    let store = app.state::<ConfigStore>().inner().clone();
+    blocking(move || jdeck_core::terminal::powershell_profile::remove(&store)).await?;
+    jdeck_core::terminal::status(&app.state::<ConfigStore>()).map_err(|error| error.to_string())
 }
 
 #[tauri::command]

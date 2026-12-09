@@ -295,11 +295,11 @@ fn inspect_machine_path_conflicts(
     if !cmd.machine_path_conflicts.is_empty() {
         let list = cmd.machine_path_conflicts.join("；");
         let detail = if cmd.cmd_autorun_installed {
-            format!("系统级 Machine PATH 中的 Java 目录：{list}。当前 JDeck 目录已接入普通 CMD，新开 CMD 会实时跟随切换；但 PowerShell / Git Bash / IDE 仍可能命中这些目录。需彻底根治时，请备份后以管理员身份编辑系统环境变量 Path，仅删除确认的 JDK 冲突项，并重启相关程序。")
+            format!("系统级 Machine PATH 中的 Java 目录：{list}。当前 JDeck 目录已接入普通 CMD，新开 CMD 会实时跟随切换；PowerShell 可在「终端接入」中单独启用，Git Bash / IDE 仍可能命中这些目录。需彻底根治时，请备份后以管理员身份编辑系统环境变量 Path，仅删除确认的 JDK 冲突项，并重启相关程序。")
         } else if let Some(other) = &cmd.cmd_autorun_other_profile {
-            format!("系统级 Machine PATH 中的 Java 目录：{list}。检测到 CMD AutoRun 指向其他/旧的 JDeck 目录（{other}），当前 JDeck 的切换不会在普通 CMD 中生效。免管理员处理：到「已安装」页点击「更新为当前 JDeck 目录」。PowerShell / Git Bash / IDE 若要根治，请备份后以管理员身份编辑系统环境变量 Path，仅删除确认的 JDK 冲突项。")
+            format!("系统级 Machine PATH 中的 Java 目录：{list}。检测到 CMD AutoRun 指向其他/旧的 JDeck 目录（{other}），当前 JDeck 的切换不会在普通 CMD 中生效。免管理员处理：到「已安装」页点击「更新为当前 JDeck 目录」；PowerShell 可在「终端接入」单独启用。Git Bash / IDE 若要根治，请备份后以管理员身份编辑系统环境变量 Path，仅删除确认的 JDK 冲突项。")
         } else {
-            format!("系统级 Machine PATH 中的 Java 目录：{list}。它们位于所有用户 PATH 之前，导致新开的普通 CMD 直接命中旧 JDK。免管理员处理：到「已安装」页点击「一键接入所有普通 CMD」，JDeck 会用 CMD AutoRun 在进程启动时把 shims 前置，切换即时生效。PowerShell / Git Bash / IDE 若要根治，请备份后以管理员身份编辑系统环境变量 Path，仅删除确认的 JDK 冲突项。")
+            format!("系统级 Machine PATH 中的 Java 目录：{list}。它们位于所有用户 PATH 之前，导致新开的普通 CMD 直接命中旧 JDK。免管理员处理：到「已安装」页的「终端接入」分别启用 CMD 与 PowerShell，JDeck 会在进程启动时把 shims 前置，切换即时生效。Git Bash / IDE 若要根治，请备份后以管理员身份编辑系统环境变量 Path，仅删除确认的 JDK 冲突项。")
         };
         checks.push(check(
             "machine-path",

@@ -19,13 +19,21 @@ const metadata = JSON.parse(run("cargo", ["metadata", "--offline", "--no-deps", 
 const binaries = join(root, "src-tauri", "binaries");
 mkdirSync(binaries, { recursive: true });
 const output = join(binaries, "jdeck-shim");
+const cliOutput = join(binaries, "jdeck-cli");
 const platforms = target === "universal-apple-darwin" ? ["aarch64-apple-darwin", "x86_64-apple-darwin"] : [target];
 const built = platforms.map((platform) => {
-  run("cargo", ["build", "--offline", "--locked", "-p", "jdeck-shim", "--release", "--target", platform]);
-  return resolve(metadata.target_directory, platform, "release", platform.includes("windows") ? "jdeck-shim.exe" : "jdeck-shim");
+  run("cargo", ["build", "--offline", "--locked", "-p", "jdeck-shim", "-p", "jdeck-cli", "--release", "--target", platform]);
+  const suffix = platform.includes("windows") ? ".exe" : "";
+  return {
+    shim: resolve(metadata.target_directory, platform, "release", `jdeck-shim${suffix}`),
+    cli: resolve(metadata.target_directory, platform, "release", `jdeck-cli${suffix}`),
+  };
 });
-if (built.length === 2) run("lipo", ["-create", ...built, "-output", output]);
-else copyFileSync(built[0], output);
-if (process.platform !== "win32") chmodSync(output, 0o755);
-verifyLauncher(output, target);
-console.log(`Prepared ${target} launcher: ${output}`);
+for (const kind of ["shim", "cli"]) {
+  const destination = kind === "shim" ? output : cliOutput;
+  if (built.length === 2) run("lipo", ["-create", ...built.map((item) => item[kind]), "-output", destination]);
+  else copyFileSync(built[0][kind], destination);
+  if (process.platform !== "win32") chmodSync(destination, 0o755);
+  verifyLauncher(destination, target);
+  console.log(`Prepared ${target} ${kind}: ${destination}`);
+}

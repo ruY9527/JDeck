@@ -14,10 +14,16 @@ function Job({ job }: { job: DownloadProgress }) {
 }
 
 export function Download() {
-  const { jobs, startDownload, config } = useDeck();
+  const { jobs, startDownload, config, downloadMajor, consumeDownloadMajor } = useDeck();
   const [version, setVersion] = useState("LTS"); const [distribution,setDistribution] = useState(""); const [search,setSearch] = useState("");
   const [packages,setPackages] = useState<Package[]>([]); const [loading,setLoading] = useState(false); const [error,setError] = useState<string | null>(null); const [refresh,setRefresh] = useState(0);
   const generation = useRef(0);
+  useEffect(() => {
+    if (downloadMajor !== null) {
+      setVersion(String(downloadMajor));
+      consumeDownloadMajor();
+    }
+  }, [downloadMajor, consumeDownloadMajor]);
   useEffect(() => {
     const current = ++generation.current; let disposed = false;
     setLoading(true); setError(null); setPackages([]);

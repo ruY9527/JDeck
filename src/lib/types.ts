@@ -10,6 +10,22 @@ export interface Jdk {
   size_bytes: number;
 }
 
+export interface ProjectInspection {
+  path: string;
+  name: string;
+  build_system: "maven" | "gradle" | "unknown";
+  recommended_major: number | null;
+  recommendation_source: string | null;
+  existing_version_file: string | null;
+}
+export interface ProjectListItem {
+  binding: { path: string; jdk_id: string };
+  inspection: ProjectInspection | null;
+  directory_exists: boolean;
+  bound_jdk: Jdk | null;
+  recommendation_status: "matched" | "mismatch" | "missing_jdk" | null;
+}
+
 export interface Config {
   schema_version: number;
   revision: number;
@@ -27,14 +43,43 @@ export interface Config {
 }
 
 export type Settings = Pick<Config, "jdks_dir" | "sync_system_java_home" | "proxy" | "theme" | "close_to_tray" | "launch_at_login">;
-export type Page = "installed" | "download" | "doctor" | "settings";
+export type Page = "installed" | "projects" | "download" | "maven" | "doctor" | "settings";
 export function settingsFromConfig(config: Config): Settings {
   return { jdks_dir: config.jdks_dir, sync_system_java_home: config.sync_system_java_home, proxy: { ...config.proxy }, theme: config.theme, close_to_tray: config.close_to_tray, launch_at_login: config.launch_at_login };
 }
 
 export interface ScanReport { jdks: Jdk[]; warnings: string[] }
 export interface CmdStatus { machine_path_conflicts: string[]; user_path_has_shims: boolean; cmd_autorun_installed: boolean; cmd_autorun_other_profile: string | null }
-export interface TerminalStatus { platform: string; shims_dir: string; inherited_java: string | null; inherited_path_ready: boolean; cmd_connect_command: string | null; cmd: CmdStatus }
+export interface PowerShellProfileStatus { edition: string; path: string; exists: boolean; installed: boolean; other_profile: string | null }
+export interface PowerShellStatus { installed: boolean; profiles: PowerShellProfileStatus[]; error: string | null }
+export type MirrorPreset = "official" | "aliyun" | "tencent" | "huawei" | "custom";
+export interface MavenMirror {
+  id: string;
+  name: string | null;
+  url: string;
+  mirror_of: string;
+  managed: boolean;
+}
+export interface MavenStatus {
+  settings_path: string;
+  settings_exists: boolean;
+  preset: MirrorPreset;
+  mirrors: MavenMirror[];
+  local_repository: string;
+  local_repository_text: string;
+  local_repository_size: number | null;
+  local_repository_error: string | null;
+  mvn_path: string | null;
+  mvn_version: string | null;
+  mvn_error: string | null;
+}
+export interface MavenBackup {
+  id: string;
+  backup_path: string | null;
+  original_exists: boolean;
+}
+
+export interface TerminalStatus { platform: string; shims_dir: string; inherited_java: string | null; inherited_path_ready: boolean; cmd_connect_command: string | null; cmd: CmdStatus; powershell: PowerShellStatus }
 
 export interface CatalogQuery { version: number | null; lts: boolean; distribution: string | null }
 export interface Package { id: string; distribution: string; java_version: string; major_version: number; architecture: string; operating_system: string; archive_type: string; filename: string; size: number; term_of_support: string; free_use_in_production: boolean }

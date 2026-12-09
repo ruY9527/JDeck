@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "JDeck",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "identifier": "io.jdeck.desktop",
   "build": {
     "beforeDevCommand": "node scripts/prepare-shim.mjs && npm run dev",
@@ -18,7 +18,7 @@
   "bundle": {
     "active": true,
     "targets": "all",
-    "resources": { "binaries/jdeck-shim": "jdeck-shim" },
+    "resources": { "binaries/jdeck-shim": "jdeck-shim", "binaries/jdeck-cli": "jdeck-cli" },
     "windows": { "nsis": { "installMode": "currentUser", "languages": ["SimpChinese", "English"], "displayLanguageSelector": true } },
     "macOS": { "minimumSystemVersion": "11.0" },
     "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.ico", "icons/icon.icns"],

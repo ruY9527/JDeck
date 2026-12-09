@@ -1,0 +1,21 @@
+{
+  "schemaVersion": "aegis.schema.v0",
+  "requestedOutcome": "按 V0_2_PLAN.md 完成 JDeck v0.2.0 M6–M8，通过全部离线质量门禁并交付 Windows 便携包、NSIS 与 MSI。",
+  "goal": "完成项目环境绑定、PowerShell 与单实例唤起、Maven 管家和伴生 CLI，产出可校验的 v0.2.0 三包。",
+  "successEvidence": [
+    "M6、M7、M8 分里程碑门禁退出码为 0",
+    "最终 workspace Rust 96/96、Node 6/6 通过，clippy -D warnings 零警告",
+    "最终便携 ZIP、NSIS、MSI 已生成，verify-bundle 通过并记录 SHA-256",
+    "release CLI 全命令和便携 GUI 单实例 smoke 在隔离环境通过"
+  ],
+  "stopCondition": "全部成功证据满足且没有未关闭的 Critical/Important 审查项。",
+  "nonGoals": [
+    "不新增外部 Cargo/npm 依赖",
+    "不修改或忽略既有测试",
+    "不写真实 HKLM、PowerShell Profile 或 Maven settings",
+    "不执行 Git commit 或 push"
+  ],
+  "scope": "JDeck v0.2.0 M6–M8 与 Windows x64 发布交付",
+  "changeKinds": ["feature", "tests", "docs", "release"],
+  "riskHints": ["external-file-transactions", "single-instance", "release-artifact-integrity"]
+}

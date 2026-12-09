@@ -133,6 +133,10 @@ pub fn resolve<'a>(
     selected(config, global, SelectionSource::Global)
 }
 
+pub fn select_jdk<'a>(config: &'a Config, selector: &str) -> Result<&'a Jdk> {
+    selected(config, selector, SelectionSource::Global).map(|selection| selection.jdk)
+}
+
 fn selected<'a>(
     config: &'a Config,
     selector: &str,
@@ -227,10 +231,17 @@ pub fn tool_from_argv0(argv0: &OsStr) -> Result<&'static str> {
 }
 
 pub fn config_home(executable: &Path) -> Result<PathBuf> {
-    if let Some(shims) = executable
-        .parent()
-        .filter(|path| path.file_name() == Some(OsStr::new("shims")))
-    {
+    if let Some(shims) = executable.parent().filter(|path| {
+        #[cfg(target_os = "windows")]
+        {
+            path.file_name()
+                .is_some_and(|name| name.to_string_lossy().eq_ignore_ascii_case("shims"))
+        }
+        #[cfg(not(target_os = "windows"))]
+        {
+            path.file_name() == Some(OsStr::new("shims"))
+        }
+    }) {
         if let Some(home) = shims.parent() {
             return Ok(home.to_path_buf());
         }
@@ -339,6 +350,18 @@ mod tests {
         )
         .unwrap();
         assert!(resolve(&config, &cwd, None).is_err());
+    }
+
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn config_home_accepts_windows_shims_case_variants() {
+        for directory in ["shims", "Shims", "SHIMS", "sHiMs"] {
+            let executable = Path::new(r"C:\JDeck").join(directory).join("java.exe");
+            assert_eq!(
+                config_home(&executable).unwrap(),
+                PathBuf::from(r"C:\JDeck")
+            );
+        }
     }
 
     #[test]

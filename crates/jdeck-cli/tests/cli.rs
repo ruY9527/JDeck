@@ -1,0 +1,401 @@
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    process::{Command, Output},
+    sync::atomic::{AtomicU64, Ordering},
+    time::{SystemTime, UNIX_EPOCH},
+};
+
+static NEXT_TEMP: AtomicU64 = AtomicU64::new(0);
+
+struct TestDir {
+    path: PathBuf,
+}
+
+impl TestDir {
+    fn new() -> Self {
+        let stamp = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let sequence = NEXT_TEMP.fetch_add(1, Ordering::Relaxed);
+        let path = std::env::temp_dir().join(format!(
+            "jdeck-cli-test-{}-{stamp}-{sequence}",
+            std::process::id()
+        ));
+        fs::create_dir_all(&path).unwrap();
+        Self { path }
+    }
+}
+
+impl Drop for TestDir {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.path);
+    }
+}
+
+struct Fixture {
+    _temp: TestDir,
+    root: PathBuf,
+    home: PathBuf,
+    profile: PathBuf,
+    project: PathBuf,
+}
+
+impl Fixture {
+    fn new() -> Self {
+        let temp = TestDir::new();
+        let root = temp.path.clone();
+        let home = root.join("jdeck-home");
+        let profile = root.join("profile");
+        let project = root.join("project");
+        fs::create_dir_all(&home).unwrap();
+        fs::create_dir_all(&profile).unwrap();
+        fs::create_dir_all(&project).unwrap();
+        let old = root.join("jdk-17-old");
+        let latest = root.join("jdk-17-latest");
+        fake_jdk(&old, "17.0.9");
+        fake_jdk(&latest, "17.0.10+7");
+        let jdks = [
+            jdk_json("jdk17-old", "17.0.9", &old),
+            jdk_json("jdk17-latest", "17.0.10+7", &latest),
+        ]
+        .join(",\n");
+        let config = format!(
+            r#"{{
+  "schema_version": 1,
+  "revision": 0,
+  "global_jdk_id": "jdk17-old",
+  "jdks_dir": {},
+  "sync_system_java_home": false,
+  "jdks": [
+{jdks}
+  ],
+  "projects": []
+}}
+"#,
+            json_string(&home.join("jdks"))
+        );
+        fs::write(home.join("config.json"), config).unwrap();
+        Self {
+            _temp: temp,
+            root,
+            home,
+            profile,
+            project,
+        }
+    }
+
+    fn command(&self, cwd: &Path, arguments: &[&str]) -> Command {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_jdeck-cli"));
+        command
+            .args(arguments)
+            .current_dir(cwd)
+            .env("JDECK_HOME", &self.home)
+            .env("HOME", &self.profile)
+            .env("USERPROFILE", &self.profile)
+            .env_remove("JDECK_JAVA_VERSION");
+        command
+    }
+
+    fn run(&self, arguments: &[&str]) -> Output {
+        self.run_in(&self.project, arguments)
+    }
+
+    fn run_in(&self, cwd: &Path, arguments: &[&str]) -> Output {
+        self.command(cwd, arguments).output().unwrap()
+    }
+}
+
+fn fake_jdk(home: &Path, version: &str) {
+    fs::create_dir_all(home.join("bin")).unwrap();
+    fs::create_dir_all(home.join("lib")).unwrap();
+    for tool in ["java", "javac"] {
+        fs::write(
+            home.join(format!("bin/{tool}{}", std::env::consts::EXE_SUFFIX)),
+            b"isolated fixture executable; never executed",
+        )
+        .unwrap();
+    }
+    fs::write(home.join("lib/modules"), b"runtime image fixture").unwrap();
+    fs::write(
+        home.join("release"),
+        format!("JAVA_VERSION=\"{version}\"\nIMPLEMENTOR=\"JDeck CLI Test\"\nOS_ARCH=\"amd64\"\n"),
+    )
+    .unwrap();
+}
+
+fn json_string(path: &Path) -> String {
+    format!(
+        "\"{}\"",
+        path.to_string_lossy()
+            .replace('\\', "\\\\")
+            .replace('"', "\\\"")
+    )
+}
+
+fn jdk_json(id: &str, version: &str, path: &Path) -> String {
+    format!(
+        r#"    {{
+      "id": "{id}",
+      "name": "Fixture {version}",
+      "version": "{version}",
+      "major_version": 17,
+      "vendor": "JDeck CLI Test",
+      "arch": "x86_64",
+      "path": {},
+      "source": "imported",
+      "size_bytes": 0
+    }}"#,
+        json_string(path)
+    )
+}
+
+fn stdout(output: &Output) -> String {
+    String::from_utf8_lossy(&output.stdout).into_owned()
+}
+
+fn stderr(output: &Output) -> String {
+    String::from_utf8_lossy(&output.stderr).into_owned()
+}
+
+fn assert_success(output: &Output) {
+    assert!(
+        output.status.success(),
+        "status={}\nstdout={}\nstderr={}",
+        output.status,
+        stdout(output),
+        stderr(output)
+    );
+}
+
+fn assert_failure(output: &Output) {
+    assert!(
+        !output.status.success(),
+        "unexpected success\nstdout={}\nstderr={}",
+        stdout(output),
+        stderr(output)
+    );
+}
+
+fn assert_list_markers(text: &str, id: &str, effective: &str, global: &str) {
+    let line = text
+        .lines()
+        .find(|line| line.starts_with(&format!("{id}\t")))
+        .unwrap_or_else(|| panic!("missing {id} in:\n{text}"));
+    assert!(line.contains(&format!("effective={effective}")), "{line}");
+    assert!(line.contains(&format!("global={global}")), "{line}");
+}
+
+#[test]
+fn help_version_and_usage_errors() {
+    let fixture = Fixture::new();
+    for arguments in [&[][..], &["--help"][..]] {
+        let output = fixture.run(arguments);
+        assert_success(&output);
+        let text = stdout(&output);
+        assert!(text.contains("Usage:"));
+        assert!(text.contains("local <id|major> [--file]"));
+    }
+    let output = fixture.run(&["--version"]);
+    assert_success(&output);
+    assert!(stdout(&output).contains(env!("CARGO_PKG_VERSION")));
+
+    for arguments in [
+        &["unknown"][..],
+        &["use"][..],
+        &["local"][..],
+        &["local", "17", "--unknown"][..],
+        &["doctor", "extra"][..],
+    ] {
+        let output = fixture.run(arguments);
+        assert_failure(&output);
+        assert!(stderr(&output).contains("jdeck-cli:"));
+    }
+}
+
+#[test]
+fn list_and_current_honor_global_and_environment() {
+    let fixture = Fixture::new();
+    for command in ["ls", "list"] {
+        let output = fixture.run(&[command]);
+        assert_success(&output);
+        let text = stdout(&output);
+        assert!(text.contains("jdk17-old"));
+        assert!(text.contains("jdk17-latest"));
+        assert!(text.contains("17.0.10+7"));
+        assert_list_markers(&text, "jdk17-old", "*", "*");
+        assert_list_markers(&text, "jdk17-latest", "-", "-");
+    }
+
+    let output = fixture.run(&["current"]);
+    assert_success(&output);
+    let text = stdout(&output);
+    assert!(text.contains("id=jdk17-old"));
+    assert!(text.contains("source=global"));
+
+    let output = fixture
+        .command(&fixture.project, &["current"])
+        .env("JDECK_JAVA_VERSION", "17")
+        .output()
+        .unwrap();
+    assert_success(&output);
+    let text = stdout(&output);
+    assert!(text.contains("id=jdk17-latest"));
+    assert!(text.contains("version=17.0.10+7"));
+    assert!(text.contains("source=env"));
+}
+
+#[test]
+fn list_tracks_project_version_file_and_environment_overrides() {
+    let fixture = Fixture::new();
+    assert_success(&fixture.run(&["local", "17"]));
+
+    let output = fixture.run(&["ls"]);
+    assert_success(&output);
+    let text = stdout(&output);
+    assert_list_markers(&text, "jdk17-old", "-", "*");
+    assert_list_markers(&text, "jdk17-latest", "*", "-");
+
+    fs::write(fixture.project.join(".java-version"), "jdk17-old\n").unwrap();
+    let output = fixture.run(&["list"]);
+    assert_success(&output);
+    let text = stdout(&output);
+    assert_list_markers(&text, "jdk17-old", "*", "*");
+    assert_list_markers(&text, "jdk17-latest", "-", "-");
+
+    let output = fixture
+        .command(&fixture.project, &["ls"])
+        .env("JDECK_JAVA_VERSION", "17")
+        .output()
+        .unwrap();
+    assert_success(&output);
+    let text = stdout(&output);
+    assert_list_markers(&text, "jdk17-old", "-", "*");
+    assert_list_markers(&text, "jdk17-latest", "*", "-");
+}
+
+#[test]
+fn list_without_effective_selection_or_jdks_succeeds() {
+    let fixture = Fixture::new();
+    let config_path = fixture.home.join("config.json");
+    let config = fs::read_to_string(&config_path).unwrap().replace(
+        "\"global_jdk_id\": \"jdk17-old\"",
+        "\"global_jdk_id\": null",
+    );
+    fs::write(&config_path, config).unwrap();
+
+    let output = fixture.run(&["ls"]);
+    assert_success(&output);
+    let text = stdout(&output);
+    assert_list_markers(&text, "jdk17-old", "-", "-");
+    assert_list_markers(&text, "jdk17-latest", "-", "-");
+
+    let empty_config = format!(
+        r#"{{
+  "schema_version": 1,
+  "revision": 0,
+  "global_jdk_id": null,
+  "jdks_dir": {},
+  "sync_system_java_home": false,
+  "jdks": [],
+  "projects": []
+}}
+"#,
+        json_string(&fixture.home.join("jdks"))
+    );
+    fs::write(&config_path, empty_config).unwrap();
+    let output = fixture.run(&["list"]);
+    assert_success(&output);
+    assert!(stdout(&output).is_empty());
+}
+
+#[test]
+fn use_activates_latest_major_and_exact_id() {
+    let fixture = Fixture::new();
+    let output = fixture.run(&["use", "17"]);
+    assert_success(&output);
+    assert!(stdout(&output).contains("selected=jdk17-latest"));
+    let output = fixture.run(&["current"]);
+    assert_success(&output);
+    let text = stdout(&output);
+    assert!(text.contains("id=jdk17-latest"));
+    assert!(text.contains("source=global"));
+
+    let output = fixture.run(&["use", "jdk17-old"]);
+    assert_success(&output);
+    assert!(stdout(&output).contains("selected=jdk17-old"));
+    let output = fixture.run(&["current"]);
+    assert_success(&output);
+    assert!(stdout(&output).contains("id=jdk17-old"));
+    assert_eq!(fs::read_dir(&fixture.profile).unwrap().count(), 0);
+}
+
+#[test]
+fn local_projects_and_version_file_use_shared_selection() {
+    let fixture = Fixture::new();
+    let output = fixture.run(&["local", "17"]);
+    assert_success(&output);
+    assert!(stdout(&output).contains("id=jdk17-latest"));
+    assert!(!fixture.project.join(".java-version").exists());
+
+    let output = fixture.run(&["projects"]);
+    assert_success(&output);
+    let text = stdout(&output);
+    assert!(text.contains("jdk17-latest"));
+    let canonical_project = fixture.project.canonicalize().unwrap();
+    assert!(text.contains(&canonical_project.to_string_lossy().to_string()));
+
+    let output = fixture.run(&["current"]);
+    assert_success(&output);
+    let text = stdout(&output);
+    assert!(text.contains("id=jdk17-latest"));
+    assert!(text.contains("source=project"));
+
+    let output = fixture.run(&["local", "jdk17-old", "--file"]);
+    assert_success(&output);
+    assert!(stdout(&output).contains("version_file=true"));
+    assert_eq!(
+        fs::read_to_string(fixture.project.join(".java-version")).unwrap(),
+        "17\n"
+    );
+    let output = fixture.run(&["projects"]);
+    assert_success(&output);
+    assert!(stdout(&output).contains("jdk17-old"));
+
+    let output = fixture.run(&["current"]);
+    assert_success(&output);
+    let text = stdout(&output);
+    assert!(text.contains("id=jdk17-latest"));
+    assert!(text.contains("source=.java-version"));
+}
+
+#[test]
+fn doctor_is_read_only_and_reports_findings() {
+    let fixture = Fixture::new();
+    let empty_path = fixture.root.join("empty-path");
+    fs::create_dir(&empty_path).unwrap();
+    let before = fs::read(fixture.home.join("config.json")).unwrap();
+    let output = fixture
+        .command(&fixture.project, &["doctor"])
+        .env("PATH", &empty_path)
+        .output()
+        .unwrap();
+    assert_success(&output);
+    let text = stdout(&output);
+    assert!(text.contains("score="));
+    assert!(text.contains("shims"));
+    assert!(text.contains("[error]"));
+    assert_eq!(fs::read(fixture.home.join("config.json")).unwrap(), before);
+    assert_eq!(fs::read_dir(&fixture.profile).unwrap().count(), 0);
+}
+
+#[test]
+fn unknown_selectors_fail_on_stderr() {
+    let fixture = Fixture::new();
+    for arguments in [&["use", "99"][..], &["local", "missing"][..]] {
+        let output = fixture.run(arguments);
+        assert_failure(&output);
+        assert!(stderr(&output).contains("No installed JDK matches"));
+    }
+}

@@ -1269,3 +1269,90 @@ CMD 普通窗口切换根因修复的**代码、门禁、隔离测试、CMD 语�
 
 发布产物现已全部包含 winreg 只读句柄修复；修复前的便携包 `..._dc09da4566ed.zip` 保留可追溯但不再作为交付版。真机 GUI 点击确认仍留用户实测。
 
+## 2026-12-09 · v0.2.0 M6 项目级环境绑定
+
+- 新增 `crates/jdeck-core/src/projects.rs`：识别 Maven / Gradle 构建声明及 `.java-version` / `.jdeck.json`，归一化 `1.8`，解析 Maven 属性引用和 Gradle toolchain / compatibility；`list_projects` 返回目录、绑定 JDK 与 matched / mismatch / missing_jdk 状态。
+- 绑定默认只更新 `config.json`，路径规范化且幂等去重；可选写入 JDK 主版本 `.java-version`。已有不同版本文件或 `.jdeck.json` 时保留并报错；解绑清理前比较内容，删除前备份到隔离 home 的 `backups/`。
+- 注册 Projects IPC 与目录打开命令；新增 `src/pages/Projects.tsx`、左侧导航、推荐版本一键对齐和缺失主版本跳转下载中心预选。前端具备 loading / empty / error / retry 状态与防重复操作。
+- 新增真实 `jdeck-shim` 集成测试：目录 A 选择 JDK 11、目录 B 选择 JDK 21、未绑定目录回落全局 JDK 8，均通过原生探针验证 `JAVA_HOME`。
+
+### M6 门禁（全部退出码 0）
+
+| 命令 | 结果 |
+| --- | --- |
+| `cargo fmt --all -- --check` | 通过 |
+| `cargo clippy --workspace --all-targets --offline --locked -- -D warnings` | 零警告 |
+| `cargo test --workspace --offline --locked --no-fail-fast` | **67/67 通过**（4 + 50 + 9 + 3 + 1），0 failed，0 ignored |
+| `cargo check -p jdeck-core --no-default-features --offline --locked` | 通过 |
+| `npm run typecheck` / `npm run build` | 均通过；Vite 1602 modules transformed |
+
+测试仅使用临时目录和隔离注册表键，未写真实 PowerShell Profile、Maven settings 或系统 HKLM。
+
+## 2026-12-09 · v0.2.0 M7 PowerShell 与单实例唤起
+
+- 新增 `crates/jdeck-core/src/terminal/powershell_profile.rs`：同时管理 Windows PowerShell 5.1 与 PowerShell 7+ 用户 Profile，以标记块幂等前置当前 `<JDECK_HOME>/shims`；保留 UTF-8 BOM 与块外内容，支持旧目录检测和显式重定向。
+- 安装前写入 `backups/ps-profile-*.json` 并维护 `ps-integration-receipt.json`；Profile 采用同目录临时文件原子替换。卸载按 before / after / 当前内容比较，未变时精确恢复，存在块外后续编辑时仅剥除 JDeck 块，损坏或意外变化则停止覆盖；重复安装和卸载均幂等。
+- `TerminalStatus` 增加 PowerShell 状态，注册安装/卸载 IPC，终端接入 UI 并列展示 CMD 与 PowerShell 5.1 / 7+ 的每份 Profile 状态和操作；`doctor.rs` 的 Machine PATH 提示同步指向两类终端接入。
+- Windows 单实例冲突时通过已缓存 `windows-sys` 查找标题为 JDeck 的既有窗口，排除第二进程自身 PID，恢复并置前后隐藏新窗口、以退出码 0 退出。
+- 真实 `powershell.exe -NoProfile` 隔离测试：人为设置 decoy PATH 后 dot-source 临时 Profile，验证 `Get-Command java` 命中隔离 shims，三次加载 PATH 不重复 prepend；测试结束只清理临时 Profile，未读取或修改真实用户 Profile。
+
+### M7 门禁（全部退出码 0）
+
+| 命令 | 结果 |
+| --- | --- |
+| `cargo fmt --all -- --check` | 通过 |
+| `cargo clippy --workspace --all-targets --offline --locked -- -D warnings` | 零警告 |
+| `cargo test --workspace --offline --locked --no-fail-fast` | **72/72 通过**（4 + 55 + 9 + 3 + 1），0 failed，0 ignored |
+| `cargo check -p jdeck-core --no-default-features --offline --locked` | 通过 |
+| `npm run typecheck` / `npm run build` | 均通过；Vite 1602 modules transformed |
+
+## 2026-12-09 · v0.2.0 M8 Maven、CLI 与发布实现
+
+- 新增 `crates/jdeck-core/src/maven.rs`：探测 mvn、settings.xml、镜像与 localRepository，统计仓库体积；官方 / 阿里云 / 腾讯云 / 华为云切换采用标记块与精准文本替换，保留 servers / profiles / proxies、未知 mirror、注释和 CDATA。修改幂等，恢复执行 compare-before-restore，原缺失文件也可安全恢复。
+- 新增 Maven IPC 与 `src/pages/Maven.tsx`，提供镜像、仓库路径、体积、mvn 状态、备份列表和确认恢复；异常与后续修改冲突均有可见反馈。
+- 新增零外部参数解析依赖的 `crates/jdeck-cli`，实现 `--version` / `--help` / `ls` / `list` / `current` / `use` / `local [--file]` / `projects` / `doctor`；通过 core 与 GUI 共享配置和锁。6 个真实二进制集成测试覆盖所有命令与错误退出。
+- Shim 部署自动识别相邻 `jdeck-cli(.exe)`，以同一 staging 原子事务安装为 `jdeck(.exe)`；manifest 增 serde default 的 CLI 标记，未知文件防护保留。prepare、Tauri resources、便携包与 verify-bundle 均覆盖 CLI。
+- 根 Cargo.toml、Cargo.lock、package.json、package-lock.json、tauri.conf.json 与 App 版本统一为 `0.2.0`；README 更新 M6–M8 能力和使用边界。
+
+### M8 门禁（全部退出码 0）
+
+| 命令 | 结果 |
+| --- | --- |
+| `cargo fmt --all -- --check` | 通过 |
+| `cargo clippy --workspace --all-targets --offline --locked -- -D warnings` | 零警告 |
+| `cargo test --workspace --offline --locked --no-fail-fast` | **86/86 通过**（src-tauri 4 + CLI 6 + core lib 63 + core integration 9 + shim forwarding 3 + project binding 1），0 failed，0 ignored |
+| `cargo check -p jdeck-core --no-default-features --offline --locked` | 通过 |
+| `npm run typecheck` / `npm run build` | 均通过；Vite 1603 modules transformed |
+| `npm test` | **6/6 通过** |
+
+### 发布前独立审查与修复复核
+
+- 审查发现并已修复：生产 Tauri 无扩展名 `jdeck-cli` 资源的部署探测、解绑配置提交失败时恢复已删除版本文件、PowerShell 多 Profile 或 receipt 写入失败时逆序原子回滚。
+- 阿里云预设按 V0_2_PLAN 统一为 `https://maven.aliyun.com/repository/public`（仍识别旧 central 配置）；CLI `ls/list` 同时标记当前目录 effective 与 global；Maven 页面改用主题 token 并保留尚未保存的仓库输入。
+- 同步修复 Windows `Shims` 大小写识别和 Maven/Gradle 混合项目的来源优先级；新增生产资源布局、事务故障注入与 effective 覆盖回归测试，并完成 Maven 主题与输入状态静态复核。
+- 一次复核门禁在 Rust 96/96 全绿后误调用不存在的 `scripts/test.mjs` 而退出 1；改用项目实际 `npm test` 并从头重跑，后台 `pwsh-965d3f49f6a149e2` 全链退出 0。
+
+| 最终复核命令 | 结果 |
+| --- | --- |
+| fmt / workspace clippy `-D warnings` | 通过、零警告 |
+| `cargo test --workspace --offline --locked --no-fail-fast` | **96/96 通过**（src-tauri 4 + CLI 8 + core lib 71 + core integration 9 + shim forwarding 3 + project binding 1），0 failed，0 ignored |
+| core no-default-features check | 通过 |
+| `npm test` / typecheck / build | **6/6**；typecheck/build 通过，Vite 1603 modules |
+
+首次生成的 v0.2.0 发布包早于上述审查修复，全部重新打包后才可作为交付版。
+
+### v0.2.0 最终发布验收
+
+- 独立 reviewer 二次只读复核：原 2 Critical、4 Important、3 Minor 全部关闭，无新增 Critical / Important。生产无扩展 CLI 资源布局、解绑失败回滚和 PowerShell 多 Profile / receipt 回滚均有针对性测试。
+- 后台 `pwsh-7e47cb1ad4354aa0` 完成最终重建：portable `-Build`、NSIS、MSI 全链退出 0。最终显式执行 `node scripts/verify-bundle.mjs --target=x86_64-pc-windows-msvc --host` 退出 0；prepared 与 packaged Shim / CLI 字节一致（406,016 / 766,464 字节）。
+- 最终 release CLI 在隔离 JDECK_HOME / USERPROFILE / 项目目录中依次运行 `--version`、`--help`、`ls`、`list`、`current`、`use smoke-jdk`、`local smoke-jdk`、`local 21 --file`、`projects`、`doctor`，全部退出 0。`doctor` 保持只读；未写真实 Profile、Maven settings 或 HKLM。
+- 最终便携 GUI 在独立输出目录的隔离 home 下启动；首实例持续运行，第二实例退出 0，隔离 config.json 创建成功。验证结束仅终止已知测试 PID。ZIP 内容核对为 `JDeck.exe`、`jdeck-shim`、`jdeck-cli`、`Start-JDeck.cmd`、manifest、LICENSE 与 README。
+
+| 最终交付产物 | 大小（字节） | SHA-256 |
+| --- | ---: | --- |
+| `output/portable/JDeck_0.2.0_x86_64-pc-windows-msvc_portable_e12135eac4cd.zip` | 2,995,734 | `e6ff6b41eb826ea46cdc61fc4ef754e9af992237b81d9337b09070d468c0037f` |
+| `target/release/bundle/nsis/JDeck_0.2.0_x64-setup.exe` | 2,043,670 | `4bbeb5270369ec5985d089b0097f77ac9989be9c8260d3e0eecd156470f0c88e` |
+| `target/release/bundle/msi/JDeck_0.2.0_x64_en-US.msi` | 3,358,720 | `cca1f5d154a4a20e6845cc17ec6a98a727972aa5a301ba4bb299fa808bcba60c` |
+
+说明：verify-bundle 的通用 SHA256SUMS 文件仍按既有设计列出 bundle 目录内全部 4 个 exe/msi（含历史 v0.1.0）；本表与 `output/v0.2.0-windows-SHA256SUMS.txt` 仅锁定本次 v0.2.0 三个交付产物。
+

@@ -10,9 +10,13 @@ pub mod download;
 pub mod environment;
 #[cfg(feature = "manager")]
 pub mod management;
+#[cfg(feature = "manager")]
+pub mod maven;
 pub mod model;
 #[cfg(feature = "manager")]
 pub mod platform;
+#[cfg(feature = "manager")]
+pub mod projects;
 #[cfg(feature = "manager")]
 pub mod scan;
 pub mod selection;

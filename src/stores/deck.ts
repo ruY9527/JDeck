@@ -8,12 +8,15 @@ interface DeckState {
   page: Page;
   busy: boolean;
   error: string | null;
+  downloadMajor: number | null;
   warnings: string[];
   jobs: Record<string,DownloadProgress>;
   acceptProgress: (progress: DownloadProgress) => void;
   startDownload: (id: string) => Promise<void>;
   cancelDownload: (id: string) => Promise<void>;
   setPage: (page: Page) => void;
+  openDownload: (major: number) => void;
+  consumeDownloadMajor: () => void;
   setError: (error: string | null) => void;
   acceptConfig: (config: Config) => void;
   refresh: () => Promise<void>;
@@ -42,7 +45,7 @@ async function mutation(operation: () => Promise<Config>): Promise<boolean> {
 }
 
 export const useDeck = create<DeckState>((set, get) => ({
-  config: null, page: "installed", busy: false, error: null, warnings: [], jobs: {},
+  config: null, page: "installed", busy: false, error: null, downloadMajor: null, warnings: [], jobs: {},
   acceptProgress: (progress) => set((state) => ({ jobs: mergeProgress(state.jobs, progress) })),
   startDownload: async (id) => {
     try {
@@ -53,6 +56,8 @@ export const useDeck = create<DeckState>((set, get) => ({
   },
   cancelDownload: async (id) => { try { await api.cancelDownload(id); } catch (error) { set({ error: String(error) }); } },
   setPage: (page) => set({ page }),
+  openDownload: (major) => set({ page: "download", downloadMajor: major, error: null }),
+  consumeDownloadMajor: () => set({ downloadMajor: null }),
   setError: (error) => set({ error }),
   acceptConfig: (config) => set((state) => ({ config: newestConfig(state.config, config) })),
   refresh: async () => {
