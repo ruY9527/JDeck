@@ -8,7 +8,7 @@ license.workspace = true
 [features]
 default = ["manager", "downloads"]
 manager = ["dep:dirs", "dep:tempfile", "dep:fs2", "dep:winreg", "dep:windows-sys", "dep:url"]
-downloads = ["manager", "dep:sha2"]
+downloads = ["manager", "dep:sha2", "dep:semver"]
 
 [dependencies]
 serde.workspace = true
@@ -19,6 +19,7 @@ tempfile = { version = "3", optional = true }
 fs2 = { version = "0.4", optional = true }
 url = { version = "2", optional = true }
 sha2 = { version = "0.11", optional = true }
+semver = { version = "1", optional = true }
 
 [dev-dependencies]
 tempfile = "3"

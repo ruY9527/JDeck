@@ -1,9 +1,11 @@
 use jdeck_core::{
     config::ConfigStore,
+    gradle::GradleStatus,
     maven::{MavenBackup, MavenStatus, MirrorPreset},
     model::Config,
     projects::{ProjectInspection, ProjectListItem},
     scan::{self, ScanReport},
+    updater::UpdateCheckResult,
 };
 use tauri::{Emitter, Manager};
 
@@ -186,6 +188,72 @@ pub async fn restore_maven_backup(
     let store = app.state::<ConfigStore>().inner().clone();
     let profile = profile_home(&app)?;
     blocking(move || jdeck_core::maven::restore_maven_backup(&store, &profile, &id)).await
+}
+
+#[tauri::command]
+pub async fn gradle_status(
+    app: tauri::AppHandle,
+    store: tauri::State<'_, ConfigStore>,
+) -> Result<GradleStatus, String> {
+    let store = store.inner().clone();
+    let profile = profile_home(&app)?;
+    blocking(move || jdeck_core::gradle::inspect_gradle(&profile, &store)).await
+}
+
+#[tauri::command]
+pub async fn apply_gradle_mirror(
+    app: tauri::AppHandle,
+    preset: MirrorPreset,
+) -> Result<GradleStatus, String> {
+    let store = app.state::<ConfigStore>().inner().clone();
+    let profile = profile_home(&app)?;
+    blocking(move || jdeck_core::gradle::apply_gradle_mirror(&store, &profile, preset)).await
+}
+
+#[tauri::command]
+pub async fn restore_gradle_backup(
+    app: tauri::AppHandle,
+    id: String,
+) -> Result<GradleStatus, String> {
+    let store = app.state::<ConfigStore>().inner().clone();
+    let profile = profile_home(&app)?;
+    blocking(move || jdeck_core::gradle::restore_gradle_backup(&store, &profile, &id)).await
+}
+
+#[tauri::command]
+pub async fn check_for_updates(app: tauri::AppHandle) -> Result<UpdateCheckResult, String> {
+    let store = app.state::<ConfigStore>().inner().clone();
+    let cancel = {
+        let runtime = app.state::<crate::jobs::Runtime>();
+        runtime.begin_update_check()?
+    };
+    let guard = crate::jobs::UpdateGuard::new(app.clone());
+    blocking(move || {
+        let _guard = guard;
+        let proxy = store.load()?.proxy;
+        jdeck_core::updater::check_for_updates(
+            &proxy,
+            &cancel,
+            env!("CARGO_PKG_VERSION"),
+            std::env::consts::OS,
+            std::env::consts::ARCH,
+        )
+    })
+    .await
+}
+
+#[tauri::command]
+pub fn cancel_update_check(runtime: tauri::State<'_, crate::jobs::Runtime>) -> Result<(), String> {
+    let update = runtime
+        .update_check_handle()
+        .ok_or_else(|| "no update check is running".to_string())?;
+    update.store(true, std::sync::atomic::Ordering::Relaxed);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn open_external_url(url: String) -> Result<(), String> {
+    blocking(move || jdeck_core::updater::open_external_url(&url)).await
 }
 
 #[tauri::command]

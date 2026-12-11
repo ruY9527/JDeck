@@ -95,6 +95,24 @@ impl CatalogRequests {
         }
     }
 }
+/// One cancellable native request (currently the update check).
+#[derive(Default)]
+struct SingleRequest {
+    current: Option<Arc<AtomicBool>>,
+}
+impl SingleRequest {
+    fn replace(&mut self) -> Arc<AtomicBool> {
+        self.cancel();
+        let cancel = Arc::new(AtomicBool::new(false));
+        self.current = Some(cancel.clone());
+        cancel
+    }
+    fn cancel(&self) {
+        if let Some(cancel) = &self.current {
+            cancel.store(true, Ordering::Relaxed);
+        }
+    }
+}
 #[derive(Default)]
 pub struct Runtime {
     jobs: Mutex<Registry>,
@@ -102,15 +120,55 @@ pub struct Runtime {
     exiting: AtomicBool,
     catalog: Mutex<CatalogRequests>,
     requests: AtomicU64,
+    update: Mutex<SingleRequest>,
+    updates_running: AtomicU64,
 }
 impl Runtime {
     pub fn active(&self) -> bool {
         self.requests.load(Ordering::Relaxed) > 0
+            || self.updates_running.load(Ordering::Relaxed) > 0
             || self
                 .jobs
                 .lock()
                 .map(|jobs| !jobs.running.is_empty())
                 .unwrap_or(true)
+    }
+
+    /// Handle of the running update check, so the UI can cancel it.
+    pub fn update_check_handle(&self) -> Option<Arc<AtomicBool>> {
+        self.update
+            .lock()
+            .ok()
+            .and_then(|guard| guard.current.clone())
+    }
+
+    /// Register a cancellable update check, superseding any previous one.
+    pub fn begin_update_check(&self) -> Result<Arc<AtomicBool>, String> {
+        let cancel = self
+            .update
+            .lock()
+            .map_err(|error| error.to_string())?
+            .replace();
+        self.updates_running.fetch_add(1, Ordering::Relaxed);
+        Ok(cancel)
+    }
+}
+
+/// Decrements the running counter even when the transport call fails or panics.
+pub struct UpdateGuard {
+    app: tauri::AppHandle,
+}
+impl UpdateGuard {
+    pub fn new(app: tauri::AppHandle) -> Self {
+        Self { app }
+    }
+}
+impl Drop for UpdateGuard {
+    fn drop(&mut self) {
+        self.app
+            .state::<Runtime>()
+            .updates_running
+            .fetch_sub(1, Ordering::Relaxed);
     }
 }
 pub struct RequestGuard {
@@ -226,6 +284,9 @@ pub fn request_exit(app: &tauri::AppHandle) {
     if let Ok(jobs) = runtime.jobs.lock() {
         if let Ok(catalog) = runtime.catalog.lock() {
             catalog.cancel();
+        }
+        if let Ok(update) = runtime.update.lock() {
+            update.cancel();
         }
         for job in jobs.running.values() {
             job.cancel.store(true, Ordering::Relaxed);

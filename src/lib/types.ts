@@ -36,16 +36,17 @@ export interface Config {
   jdks: Jdk[];
   projects: { path: string; jdk_id: string }[];
   theme: "system" | "light" | "dark";
+  language: "system" | "zh-CN" | "en-US";
   close_to_tray: boolean;
   launch_at_login: boolean;
   last_environment_backup: string | null;
   current_link_warning: string | null;
 }
 
-export type Settings = Pick<Config, "jdks_dir" | "sync_system_java_home" | "proxy" | "theme" | "close_to_tray" | "launch_at_login">;
-export type Page = "installed" | "projects" | "download" | "maven" | "doctor" | "settings";
+export type Settings = Pick<Config, "jdks_dir" | "sync_system_java_home" | "proxy" | "theme" | "language" | "close_to_tray" | "launch_at_login">;
+export type Page = "installed" | "projects" | "download" | "buildtools" | "doctor" | "settings";
 export function settingsFromConfig(config: Config): Settings {
-  return { jdks_dir: config.jdks_dir, sync_system_java_home: config.sync_system_java_home, proxy: { ...config.proxy }, theme: config.theme, close_to_tray: config.close_to_tray, launch_at_login: config.launch_at_login };
+  return { jdks_dir: config.jdks_dir, sync_system_java_home: config.sync_system_java_home, proxy: { ...config.proxy }, theme: config.theme, language: config.language ?? "system", close_to_tray: config.close_to_tray, launch_at_login: config.launch_at_login };
 }
 
 export interface ScanReport { jdks: Jdk[]; warnings: string[] }
@@ -77,6 +78,38 @@ export interface MavenBackup {
   id: string;
   backup_path: string | null;
   original_exists: boolean;
+}
+
+export type GradleHomeSource = "environment" | "default";
+export interface GradleBackup {
+  id: string;
+  backup_path: string | null;
+  original_exists: boolean;
+}
+export interface GradleStatus {
+  gradle_home: string;
+  home_source: GradleHomeSource;
+  init_script: string;
+  script_exists: boolean;
+  script_owned: boolean;
+  preset: MirrorPreset;
+  repositories: string[];
+  caches_dir: string;
+  caches_size: number | null;
+  caches_error: string | null;
+  gradle_path: string | null;
+  gradle_version: string | null;
+  gradle_error: string | null;
+  backups: GradleBackup[];
+}
+export interface UpdateCheckResult {
+  current_version: string;
+  latest_version: string;
+  has_update: boolean;
+  release_url: string;
+  published_at: string | null;
+  notes_summary: string | null;
+  recommended_asset: string | null;
 }
 
 export interface TerminalStatus { platform: string; shims_dir: string; inherited_java: string | null; inherited_path_ready: boolean; cmd_connect_command: string | null; cmd: CmdStatus; powershell: PowerShellStatus }

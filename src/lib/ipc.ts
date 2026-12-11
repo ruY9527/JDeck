@@ -1,8 +1,9 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
-import type { Config, ScanReport, Settings, CatalogQuery, Package, DownloadProgress, DoctorReport, TerminalStatus, ProjectInspection, ProjectListItem, MavenStatus, MavenBackup, MirrorPreset } from "./types";
+import { t } from "@/i18n";
+import type { Config, ScanReport, Settings, CatalogQuery, Package, DownloadProgress, DoctorReport, TerminalStatus, ProjectInspection, ProjectListItem, MavenStatus, MavenBackup, MirrorPreset, GradleStatus, UpdateCheckResult } from "./types";
 
 async function call<T>(command: string, args?: Record<string, unknown>): Promise<T> {
-  if (!isTauri()) throw new Error("请打开 JDeck 桌面应用使用本地 Java 管理功能。");
+  if (!isTauri()) throw new Error(t("ipc.desktopOnly"));
   return invoke<T>(command, args);
 }
 
@@ -17,6 +18,12 @@ export const api = {
   updateMavenSettings: (preset: MirrorPreset | null, localRepository: string | null) => call<MavenStatus>("update_maven_settings", { preset, localRepository }),
   listMavenBackups: () => call<MavenBackup[]>("list_maven_backups"),
   restoreMavenBackup: (id: string) => call<MavenStatus>("restore_maven_backup", { id }),
+  gradleStatus: () => call<GradleStatus>("gradle_status"),
+  applyGradleMirror: (preset: MirrorPreset) => call<GradleStatus>("apply_gradle_mirror", { preset }),
+  restoreGradleBackup: (id: string) => call<GradleStatus>("restore_gradle_backup", { id }),
+  checkForUpdates: () => call<UpdateCheckResult>("check_for_updates"),
+  cancelUpdateCheck: () => call<void>("cancel_update_check"),
+  openExternalUrl: (url: string) => call<void>("open_external_url", { url }),
   terminalStatus: () => call<TerminalStatus>("terminal_status"),
   installCmdAutorun: (replaceOther = false) => call<TerminalStatus>("install_cmd_autorun", { replaceOther }),
   removeCmdAutorun: () => call<TerminalStatus>("remove_cmd_autorun"),

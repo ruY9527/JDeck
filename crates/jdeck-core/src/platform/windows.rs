@@ -22,6 +22,14 @@ pub fn java_command(executable: &std::path::Path) -> std::process::Command {
     command
 }
 
+/// UI language configured in Windows settings (`HKCU\Control Panel\International`).
+pub fn system_locale() -> Option<String> {
+    let key = RegKey::predef(HKEY_CURRENT_USER)
+        .open_subkey_with_flags(r"Control Panel\International", KEY_READ)
+        .ok()?;
+    key.get_value::<String, _>("LocaleName").ok()
+}
+
 pub fn scan_roots() -> Vec<PathBuf> {
     let mut roots = Vec::new();
     for variable in ["ProgramFiles", "ProgramFiles(x86)"] {

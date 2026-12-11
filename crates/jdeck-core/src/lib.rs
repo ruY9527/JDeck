@@ -9,6 +9,8 @@ pub mod download;
 #[cfg(feature = "manager")]
 pub mod environment;
 #[cfg(feature = "manager")]
+pub mod gradle;
+#[cfg(feature = "manager")]
 pub mod management;
 #[cfg(feature = "manager")]
 pub mod maven;
@@ -26,6 +28,8 @@ pub mod shims;
 pub mod terminal;
 #[cfg(feature = "downloads")]
 pub mod transport;
+#[cfg(feature = "downloads")]
+pub mod updater;
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {

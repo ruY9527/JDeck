@@ -43,6 +43,71 @@ pub enum Theme {
     Dark,
 }
 
+/// Interface language. Stored in `config.json`; older configs without the field
+/// deserialize to [`Language::System`] because the `Config` field carries
+/// `#[serde(default)]`.
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub enum Language {
+    #[default]
+    #[serde(rename = "system")]
+    System,
+    #[serde(rename = "zh-CN")]
+    ZhCn,
+    #[serde(rename = "en-US")]
+    EnUs,
+}
+
+impl Language {
+    pub const ALL: [Self; 3] = [Self::System, Self::ZhCn, Self::EnUs];
+
+    /// Concrete locale after resolving `System` against the host locale.
+    pub fn resolved(self, system_locale: Option<&str>) -> ResolvedLanguage {
+        match self {
+            Self::ZhCn => ResolvedLanguage::ZhCn,
+            Self::EnUs => ResolvedLanguage::EnUs,
+            Self::System => match system_locale {
+                Some(locale) if is_english_locale(locale) => ResolvedLanguage::EnUs,
+                Some(locale) if is_chinese_locale(locale) => ResolvedLanguage::ZhCn,
+                _ => Self::fallback_locale(),
+            },
+        }
+    }
+
+    /// Keep the pre-i18n behaviour: an undetectable host locale falls back to zh-CN.
+    fn fallback_locale() -> ResolvedLanguage {
+        ResolvedLanguage::ZhCn
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ResolvedLanguage {
+    ZhCn,
+    EnUs,
+}
+
+impl ResolvedLanguage {
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::ZhCn => "zh-CN",
+            Self::EnUs => "en-US",
+        }
+    }
+}
+
+fn is_english_locale(locale: &str) -> bool {
+    locale
+        .split(['-', '_'])
+        .next()
+        .is_some_and(|part| part.eq_ignore_ascii_case("en"))
+}
+
+fn is_chinese_locale(locale: &str) -> bool {
+    locale
+        .split(['-', '_'])
+        .next()
+        .is_some_and(|part| part.eq_ignore_ascii_case("zh"))
+}
+
 fn default_true() -> bool {
     true
 }
@@ -64,6 +129,8 @@ pub struct Config {
     pub projects: Vec<Project>,
     #[serde(default)]
     pub theme: Theme,
+    #[serde(default)]
+    pub language: Language,
     #[serde(default = "default_true")]
     pub close_to_tray: bool,
     #[serde(default)]
@@ -95,6 +162,7 @@ impl Config {
             jdks: vec![],
             projects: vec![],
             theme: Theme::System,
+            language: Language::System,
             close_to_tray: true,
             launch_at_login: false,
             last_environment_backup: None,
@@ -162,5 +230,87 @@ pub(crate) fn platform_path_key(path: &std::path::Path) -> String {
     #[cfg(not(target_os = "windows"))]
     {
         value
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn legacy_folder() -> std::path::PathBuf {
+        std::env::temp_dir()
+            .join("jdeck-language-tests")
+            .join("jdks")
+    }
+
+    #[test]
+    fn configs_written_before_i18n_still_parse_as_system_language() {
+        let legacy = serde_json::json!({
+            "schema_version": 1,
+            "revision": 7,
+            "global_jdk_id": null,
+            "jdks_dir": legacy_folder(),
+            "sync_system_java_home": false,
+            "proxy": { "enabled": false, "url": "" },
+            "jdks": [],
+            "projects": [],
+            "theme": "dark",
+            "close_to_tray": true,
+            "launch_at_login": false,
+        });
+        let bytes = serde_json::to_vec(&legacy).unwrap();
+        let config = Config::parse(&bytes, &std::env::temp_dir()).unwrap();
+        assert_eq!(config.language, Language::System);
+        assert_eq!(config.schema_version, 1);
+        assert_eq!(config.theme, Theme::Dark);
+        assert_eq!(config.revision, 7);
+    }
+
+    #[test]
+    fn every_language_serializes_to_its_documented_code_and_round_trips() {
+        let home = std::env::temp_dir();
+        let mut config = Config::new(&home);
+        for (language, code) in [
+            (Language::System, "\"system\""),
+            (Language::ZhCn, "\"zh-CN\""),
+            (Language::EnUs, "\"en-US\""),
+        ] {
+            config.language = language;
+            let bytes = serde_json::to_vec(&config).unwrap();
+            let text = String::from_utf8(bytes.clone()).unwrap();
+            assert!(
+                text.contains(&format!("\"language\":{code}")),
+                "missing {code} in {text}"
+            );
+            assert_eq!(Config::parse(&bytes, &home).unwrap().language, language);
+        }
+        assert_eq!(Config::new(&home).language, Language::System);
+    }
+
+    #[test]
+    fn system_language_resolves_against_the_host_locale_and_falls_back_to_chinese() {
+        assert_eq!(
+            Language::System.resolved(Some("en-US")),
+            ResolvedLanguage::EnUs
+        );
+        assert_eq!(
+            Language::System.resolved(Some("en_GB.UTF-8")),
+            ResolvedLanguage::EnUs
+        );
+        assert_eq!(
+            Language::System.resolved(Some("zh-CN")),
+            ResolvedLanguage::ZhCn
+        );
+        assert_eq!(
+            Language::System.resolved(Some("zh-Hans-CN")),
+            ResolvedLanguage::ZhCn
+        );
+        assert_eq!(
+            Language::System.resolved(Some("de-DE")),
+            ResolvedLanguage::ZhCn
+        );
+        assert_eq!(Language::System.resolved(None), ResolvedLanguage::ZhCn);
+        assert_eq!(Language::EnUs.resolved(Some("zh-CN")).code(), "en-US");
+        assert_eq!(Language::ZhCn.resolved(Some("en-US")).code(), "zh-CN");
     }
 }

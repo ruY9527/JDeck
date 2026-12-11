@@ -37,6 +37,15 @@ pub fn open_directory(path: &Path) -> Result<()> {
     Ok(())
 }
 
+/// Open an HTTPS link with the default browser.
+///
+/// The URL is passed as a single argv entry to `explorer.exe`, so characters
+/// such as `&` or `%` inside a query string are never interpreted by a shell.
+pub fn open_url(address: &Path) -> Result<()> {
+    Command::new("explorer.exe").arg(address).spawn()?;
+    Ok(())
+}
+
 pub fn focus_existing_jdeck_window() -> bool {
     use std::ptr::{null, null_mut};
     use windows_sys::Win32::Foundation::{HWND, LPARAM};

@@ -30,6 +30,28 @@ pub fn scan_roots() -> Vec<PathBuf> {
     roots
 }
 
+/// Best-effort host UI locale ("zh-CN", "en-US", "en_US.UTF-8", ...).
+///
+/// `None` means "cannot detect"; callers then apply the documented fallback.
+pub fn detect_system_locale() -> Option<String> {
+    #[cfg(target_os = "windows")]
+    if let Some(locale) = windows::system_locale() {
+        let locale = locale.trim().to_string();
+        if !locale.is_empty() {
+            return Some(locale);
+        }
+    }
+    for variable in ["LC_ALL", "LC_MESSAGES", "LANG"] {
+        if let Ok(value) = std::env::var(variable) {
+            let value = value.trim();
+            if !value.is_empty() && !value.starts_with("C") && value != "POSIX" {
+                return Some(value.replace('_', "-").to_ascii_lowercase());
+            }
+        }
+    }
+    None
+}
+
 pub fn environment_roots() -> Vec<PathBuf> {
     let mut roots = Vec::new();
     if let Some(java_home) = std::env::var_os("JAVA_HOME") {

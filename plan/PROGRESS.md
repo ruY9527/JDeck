@@ -1356,3 +1356,140 @@ CMD 普通窗口切换根因修复的**代码、门禁、隔离测试、CMD 语�
 
 说明：verify-bundle 的通用 SHA256SUMS 文件仍按既有设计列出 bundle 目录内全部 4 个 exe/msi（含历史 v0.1.0）；本表与 `output/v0.2.0-windows-SHA256SUMS.txt` 仅锁定本次 v0.2.0 三个交付产物。
 
+
+## 2026-12-10 · v0.3.0 M9 中英双语国际化（i18n）
+
+本节新增，不改动上文任何历史记录。标题中的「M9」指 `V0_3_PLAN.md` 的里程碑编号，与上文 v0.1.0 的 M9 无关。
+
+### 配置模型
+
+- `crates/jdeck-core/src/model.rs` 新增 `Language { System | ZhCn("zh-CN") | EnUs("en-US") }` 与 `ResolvedLanguage`；`Config.language` 带 `#[serde(default)]`，`schema_version` 仍为 `1`，`v0.1.0` / `v0.2.0` 的 `config.json` 缺少该字段时自动反序列化为 `System`。
+- `management::Settings` 增加同样带 `#[serde(default)]` 的 `language`，并在保存与失败回滚路径中一并纳入，避免部分字段回滚不一致。
+- 新增 `platform::detect_system_locale()`：Windows 读取 `HKCU\Control Panel\International\LocaleName`（只读），其他平台读取 `LC_ALL` / `LC_MESSAGES` / `LANG`；无法判定时按文档约定回落 `zh-CN`（保持既有行为）。
+
+### 前端零依赖强类型 i18n
+
+- `src/i18n/zh-CN.ts`（中文词典，`as const` 生成 `MessageKey`）、`src/i18n/en-US.ts`（`as const satisfies Messages`，缺失/多余 Key 直接编译失败）、`src/i18n/index.ts`（`resolveLocale` / `formatMessage` / `translate` / `t` / `useI18n`）。
+- `useI18n()` 用 `useSyncExternalStore` 订阅模块级语言，不引入任何第三方 i18n 包；`setLanguage()` 由 `App.tsx` 在 `config.language` 变化时调用，同时同步 `<html lang>`。
+- 已全量替换硬编码中文：`App.tsx`、`Installed`、`Download`、`Projects`、`Maven`、`Doctor`、`Settings`、`TerminalConnection`、`lib/ipc.ts` 的「请打开 JDeck 桌面应用」提示。
+- `Settings` 的「外观与语言」区新增界面语言选择器（跟随系统 / 简体中文 / English），保存后全局界面与托盘即时生效。
+
+### 原生托盘双语
+
+- `src-tauri/src/tray.rs`：状态行（`尚未选择 Java 环境` / `No JDK selected`）、`打开 JDeck` / `Open JDeck`、`设置` / `Settings`、`退出` / `Quit`、Tooltip（`JDeck · Java 环境控制台` / `JDeck · Java Environment Control Deck`）全部由 `config.language` 经同一 `text()` 映射生成；`apply_config` → `tray::refresh` 同时刷新菜单与 Tooltip。
+
+### M9 门禁（全部退出码 0）
+
+| 命令 | 结果 |
+| --- | --- |
+| `cargo fmt --all -- --check` | 通过 |
+| `cargo clippy --workspace --all-targets --offline --locked -- -D warnings` | 零警告 |
+| `cargo test --workspace --offline --locked --no-fail-fast` | **101/101 通过**（src-tauri 6 + CLI 8 + core lib 74 + core integration 9 + shim forwarding 3 + project binding 1），0 failed，0 ignored；原 96 项未改动、未放宽 |
+| `cargo check -p jdeck-core --no-default-features --offline --locked` | 通过 |
+| `npm run typecheck` | 通过 |
+| `npm test` | **14/14 通过**（原 6 项 + 新增 `tests/i18n.test.mjs` 8 项） |
+| `npm run build` | 1606 modules；JS 362.15 kB（gzip 107.95 kB） |
+
+新增 Rust 测试 5 项：老配置无 `language` 字段默认兼容、三种语言序列化/反序列化回环、`System` 区域解析与回落、托盘中英双语显式映射、`System` 必定收敛到两种 locale 之一。新增 Node 测试 8 项：Key 集合双向一致、无空值/无填充空白/占位符括号平衡、占位符跨语言一一对应、英文词典无残留中文（语言选择器自身名称除外）、`resolveLocale` 边界、`isLanguage` 非法值、`translate` 占位符替换与未知占位符保留、全量 Key 双语言非空。
+
+已知范围说明：`doctor.rs` 返回的体检标题与详情属 Rust 侧运行时文案，M9 未纳入翻译（`V0_3_PLAN.md` 的范围为前端硬编码中文与原生托盘）；该部分在英文界面下仍显示中文，后续里程碑可按需扩展。
+
+## 2026-12-10 · v0.3.0 M10 Gradle 镜像管家 + 应用内更新检查
+
+### Gradle 镜像源与缓存管家（`crates/jdeck-core/src/gradle.rs`）
+
+- 探测：`GRADLE_USER_HOME`（仅接受绝对路径）优先，否则 `~/.gradle`；返回 `GradleHomeSource`；`init.d/jdeck-mirrors.gradle` 的存在性、归属与预设识别；`caches` 目录体积（在 `spawn_blocking` 中计算，不阻塞 UI）；`gradle` 可执行文件与版本（缺失时友好提示，不报错）；`<JDECK_HOME>/backups/gradle-init-*` 备份清单。
+- 预设：官方源（清理托管脚本）、阿里云（public / google / gradle-plugin 三个仓库）、腾讯云、华为云；生成的脚本头部固定写入 `// Managed by JDeck - Gradle mirrors` 与 `// preset: <slug>`，脚本通过 Gradle 官方 `init.d` 机制映射 `mavenCentral()` / `google()` / `gradlePluginPortal()`，**不修改任何项目 `build.gradle`**。
+- 安全：写入前先备份到 `<JDECK_HOME>/backups/`（原脚本 + after 快照 + JSON receipt），同目录临时文件 `sync_all` 后原子替换；脚本被手工修改（托管标记存在但内容与任何预设都不一致）→ 拒绝覆盖；同名非 JDeck 脚本 → 拒绝覆盖；恢复执行 `compare-before-restore`，后续编辑存在时停止并保留当前文件。
+- 幂等：内容未变化时不写盘、不产生新备份；`preset: official` 在无托管脚本时为空操作。
+- IPC：`gradle_status` / `apply_gradle_mirror` / `restore_gradle_backup`；前端 `src/pages/Gradle.tsx` + `src/pages/BuildTools.tsx` 双 Tab（Maven / Gradle），侧边栏仍为 6 项，中英双语完整覆盖。
+
+### 应用内更新检查（`crates/jdeck-core/src/updater.rs`）
+
+- 复用 `transport::CurlClient`（系统 `curl`，强制 HTTPS、`--proto =https`、遵循 `config.proxy`、`--max-time`、取消标志），请求 `https://api.github.com/repos/<owner>/<repo>/releases/latest`；仓库地址由常量 `DEFAULT_REPOSITORY` 提供，可用 `JDECK_RELEASE_REPOSITORY` 覆盖，并在拼接前校验 `owner/name` 形状。
+- 版本比较使用已缓存 `semver 1.0.28`：`parse_version` 去除可选 `v` 前缀并拒绝非法 tag；`compare_versions` 忽略 build metadata（符合 semver 规范），预发布版按 semver 规则排序。
+- 资产匹配按 OS/架构：Windows x64 `.exe` → `.msi` → `.zip`，Windows arm64 同序；macOS `.dmg` → `.tar.gz`（含 universal 单候选回退）；Linux `.AppImage` → `.deb` → `.tar.gz`；无匹配时返回 `None` 并仍报告新版本。
+- `check_for_updates` 走 `jobs::Runtime` 的独立取消通道（不影响 JDK 目录查询），退出时一并取消，`UpdateGuard` 保证计数在失败/取消后回落；`cancel_update_check` 供 UI 取消。
+- `open_external_url` 双重校验：`validate_https`（仅 https、无凭据、无控制字符）+ 主机白名单（`github.com` 及其子域），随后经平台隔离的 `desktop::open_url` 打开（Windows 以单个 argv 传给 `explorer.exe`，不做 shell 解析）。
+- 前端：`Settings` 新增「关于与更新」卡片（当前版本、检查/取消、新版本摘要、推荐资产、前往下载页、离线友好提示）；离线检查失败不会破坏页面其他状态。
+- `plan/RELEASE_SIGNING.md`：记录未来启用 Tauri Updater 签名热更新的密钥生成、GitHub Secrets、`latest.json`、CI 注入与验收清单；明确 `v0.3.0` **未**启用静默自动更新。
+
+### 依赖与离线约束
+
+- 新增**唯一**外部 crate：`semver = "1"`（`1.0.28`，本地 Cargo 缓存已存在，仅由 `downloads` feature 启用）。`cargo check --workspace --all-targets --offline --locked` 与 `cargo test ... --offline --locked` 全部通过，未新增任何 npm 依赖。
+- 未引入任何 i18n、HTTP 或 updater 插件类依赖。
+
+### M10 门禁（全部退出码 0）
+
+| 命令 | 结果 |
+| --- | --- |
+| `cargo fmt --all -- --check` | 通过 |
+| `cargo clippy --workspace --all-targets --offline --locked -- -D warnings` | 零警告 |
+| `cargo test --workspace --offline --locked --no-fail-fast` | **118/118 通过**（src-tauri 6 + CLI 8 + core lib 91 + core integration 9 + shim forwarding 3 + project binding 1），0 failed，0 ignored |
+| `cargo check -p jdeck-core --no-default-features --offline --locked` | 通过（`gradle` 随 `manager`、`updater` 随 `downloads` 门控，Shim 依赖树不变） |
+| `npm run typecheck` | 通过 |
+| `npm test` | **14/14 通过** |
+| `npm run build` | 1606 modules；JS 373.96 kB（gzip 109.82 kB） |
+
+新增 17 项 Rust 测试：Gradle 9 项（预设脚本稳定性与仓库映射、幂等写入、预设切换、手工修改与外部脚本拒覆、compare-before-restore 恢复、原缺失脚本恢复、`GRADLE_USER_HOME` 与 caches 体积、`custom` 拒绝、备份落位与前缀）＋ Updater 8 项（tag 解析与非法容错、semver 比较含预发布与 build metadata、新/同/旧版本报告、按 OS/架构匹配资产与 universal 回退、JSON 可选字段与损坏输入、摘要截断、外部 URL 白名单、仓库 slug 校验）。全部测试使用临时目录与显式 Gradle home，**未读写真实 `~/.gradle`、`~/.m2`、`HKLM` 或用户终端 Profile**。
+
+## 2026-12-10 · v0.3.0 M11 版本升级、双语文档与全量打包
+
+### 版本统一
+
+- 根 `Cargo.toml` 的 `[workspace.package] version`、`Cargo.lock`（`jdeck` / `jdeck-core` / `jdeck-shim` / `jdeck-cli` 四个成员）、`package.json`、`package-lock.json`（根与 `packages[""]` 两处）、`src-tauri/tauri.conf.json`、`src/App.tsx` 版本徽标全部为 `0.3.0`。
+- 验证：`cargo run --offline --locked -p jdeck-cli -- --version` 输出 `jdeck-cli 0.3.0`；便携包 `manifest.json` 记录 `version: 0.3.0`、`target: x86_64-pc-windows-msvc`、`configuration: release`、`installer: false`。
+
+### 文档
+
+- `README.md` 全量重写为 `v0.3.0`：能力清单加入双语文档、Gradle 管家与更新检查；架构 mermaid 增加 `i18n` / `Updater` / `Mirrors` 节点；测试规模表更新为 118 Rust + 14 Node；安全与回滚边界新增 Gradle 与更新检查两节；新增 `RELEASE_SIGNING.md` 链接与 `README_EN.md` 顶栏互链。
+- 新增 `README_EN.md`：与中文版章节一一对应的英文镜像（Capabilities / Pages / Architecture / Development / Offline gates / Test suite / Usage / CLI commands / Shim precedence / Safety and rollback boundaries / Build and release），顶栏回链 `README.md`。
+- 新增 `CHANGELOG.md`：按 Keep a Changelog 结构完整记录 `v0.1.0`（2026-12-01，M1–M5，48 Rust + 6 Node）、`v0.2.0`（2026-12-09，M6–M8，96 Rust + 6 Node）、`v0.3.0`（2026-12-10，M9–M11，118 Rust + 14 Node），逐版本区分新增 / 变更 / 兼容性 / 安全 / 交付产物，并附「升级说明」矩阵（`v0.1.0`→`v0.2.0`、`v0.2.0`→`v0.3.0`、跨两级升级均无需迁移；降级因 `schema_version` 仍为 1 且 `language` 可被旧版本忽略而安全）与「未发布 / 计划中」清单。
+
+### CI 同步（`.github/workflows/desktop.yml`）
+
+- `checks` job 核对：`prepare-shim` → `cargo fmt --check` → `cargo check --workspace --all-targets` → `clippy -D warnings` → `cargo test --workspace` → `cargo check -p jdeck-core --no-default-features` → `npm run typecheck` → `npm test`（`tests/*.test.mjs` 已含 `i18n.test.mjs` 的 8 项词典一致性） → `npm run build` → 桌面 `custom-protocol` 构建 → 真实 JVM 11/21 热切换与 CMD 切换，`jdeck-cli` 由 `prepare-shim` 与 `cargo test --workspace`（CLI 集成测试）双重覆盖。
+- `bundle` job 新增「Package portable ZIP」步骤（`runner.os == 'Windows'`，`package-portable.ps1 -Build`）与 `output/portable/**/*.zip` 上传；`release` job 增加 `installers/**/*.zip`，使 `v*` 标签的草稿 Release 与本地交付产物集合一致。
+- 两个 `README` 的「构建与发布」段落同步说明便携 ZIP 由 CI 产出。
+
+### M11 门禁（全部退出码 0）
+
+| 命令 | 结果 |
+| --- | --- |
+| `cargo fmt --all -- --check` | 通过 |
+| `cargo clippy --workspace --all-targets --offline --locked -- -D warnings` | 零警告 |
+| `cargo test --workspace --offline --locked --no-fail-fast` | **118/118 通过**（src-tauri 6 + CLI 8 + core lib 91 + core integration 9 + shim forwarding 3 + project binding 1），0 failed，0 ignored |
+| `cargo check -p jdeck-core --no-default-features --offline --locked` | 通过 |
+| `npm run typecheck` | 通过 |
+| `npm test` | **14/14 通过** |
+| `npm run build` | 1608 modules；JS 373.96 kB（gzip 109.82 kB）、CSS 23.89 kB（gzip 5.45 kB） |
+
+### 打包与产物校验
+
+| 命令 | 退出码 | 真实结果 |
+| --- | --- | --- |
+| `node scripts/prepare-shim.mjs` | 0 | prepared `jdeck-shim` 407,552 字节、`jdeck-cli` 768,512 字节（`x86_64-pc-windows-msvc`） |
+| `.\scripts\package-portable.ps1 -Build` | 0 | 便携 ZIP 生成，内含 prepared Shim / CLI 字节一致 |
+| `npm run tauri -- build --bundles nsis,msi -- --offline --locked` | 0 | release 构建 3m53s；NSIS 与 MSI 各一，`beforeBuildCommand` 重新 prepare 后打包 |
+| `node scripts/verify-bundle.mjs --target=x86_64-pc-windows-msvc --host` | 0 | 校验 packaged Shim / CLI（407,552 + 768,512 字节）与 prepared 一致；6 个安装器入清单，生成 `target/release/bundle/SHA256SUMS-x86_64-pc-windows-msvc.txt` |
+
+| 最终交付产物 | 大小（字节） | SHA-256 |
+| --- | ---: | --- |
+| `output/portable/JDeck_0.3.0_x86_64-pc-windows-msvc_portable_aedba8174cdc.zip` | 3,056,994 | `98b7b583796322a6a83b947ddc6d46b8a818c1d7e8741c4289fee06fadb77e23` |
+| `target/release/bundle/nsis/JDeck_0.3.0_x64-setup.exe` | 2,086,700 | `6c2d87975028ea930dc191e8f834d72c506663f293afb37707cfab268a0d8e3a` |
+| `target/release/bundle/msi/JDeck_0.3.0_x64_en-US.msi` | 3,424,256 | `3670cc66b379932e491c4e4e03c193aeaf5170c0148f7e259ed308a48a436dce` |
+
+摘要清单：`output/v0.3.0-windows-SHA256SUMS.txt`（仅锁定本次 `v0.3.0` 三个交付产物；verify-bundle 的通用清单仍按既有设计列出 bundle 目录内全部 exe/msi，含历史版本）。
+
+### 便携包隔离冒烟
+
+- 解压后内容：`JDeck.exe`（6,369,280 字节）、`jdeck-shim`（407,552）、`jdeck-cli`（768,512）、`Start-JDeck.cmd`、`manifest.json`、`README.txt`、`LICENSE`；`manifest.json` 的 `version` / `target` / `configuration` / `installer` 字段正确。
+- 隔离 home + **`v0.2.0` 风格 `config.json`（无 `language` 字段）** 下运行包内 CLI：`--version` → `jdeck-cli 0.3.0`（退出 0）、`ls` 退出 0（空列表）、`doctor` 退出 0（score=61，只读，未写任何文件）；`current` 在无全局选择时退出 1 并输出 `No global JDK selected; select a JDK in JDeck first`。该组结果同时验证了 `v0.2.0` → `v0.3.0` 的配置向后兼容在 CLI 侧成立。
+- 说明（如实记录，非本轮引入）：当 `JDECK_HOME` 指向完全空目录（无 `config.json`）时，`ls` / `current` / `doctor` 报 `I/O error: os error 2`。这是既有设计——CLI 假定 profile 已初始化，而 Shim / CLI 部署流程总会先写入 `config.json` 才会生成终端入口；本里程碑未改动该行为。
+
+### 未在本机实机执行的事项（如实标注）
+
+- macOS（arm64 / Intel / universal）与 Windows arm64 的原生构建未在对应 runner 上实机执行。
+- 远程 GitHub Actions 未推送触发，CI 产物未核验；本轮仅静态核对工作流步骤与本地脚本一致。
+- 签名证书与 Apple notarization 未配置；Tauri Updater 签名热更新按 `plan/RELEASE_SIGNING.md` 留待后续版本启用。
+- 未执行 `git tag` / `git push`，也未创建 GitHub Release（按要求交由用户执行）。

@@ -35,6 +35,11 @@ pub fn open_directory(path: &Path) -> Result<()> {
     Ok(())
 }
 
+pub fn open_url(address: &Path) -> Result<()> {
+    Command::new("open").arg(address).spawn()?;
+    Ok(())
+}
+
 pub fn set_autostart(enabled: bool, executable: &Path) -> Result<()> {
     let home =
         dirs::home_dir().ok_or_else(|| Error::Invalid("Cannot locate home directory".into()))?;

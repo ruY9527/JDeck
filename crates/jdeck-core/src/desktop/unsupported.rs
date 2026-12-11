@@ -15,6 +15,12 @@ pub fn open_directory(path: &Path) -> Result<()> {
     std::process::Command::new("xdg-open").arg(path).spawn()?;
     Ok(())
 }
+pub fn open_url(address: &Path) -> Result<()> {
+    std::process::Command::new("xdg-open")
+        .arg(address)
+        .spawn()?;
+    Ok(())
+}
 pub fn set_autostart(_enabled: bool, _executable: &Path) -> Result<()> {
     Err(Error::Invalid(
         "Login launch supports Windows and macOS".into(),

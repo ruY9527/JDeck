@@ -1,0 +1,190 @@
+# 更新日志 / Changelog
+
+JDeck 的全部版本演进。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
+
+本文件记录产品能力与安全边界的变化；逐阶段的真实验证命令、退出码、失败与修复过程见 [`plan/PROGRESS.md`](plan/PROGRESS.md)，不在本文件重复。
+
+---
+
+## [0.3.0] - 2026-12-10
+
+> 中英双语界面与原生托盘、Gradle 镜像源管家、应用内版本更新检查。
+
+### 新增
+
+- **中英双语国际化（i18n，前端 + 原生托盘）**
+  - 零依赖强类型 TypeScript 词典：`src/i18n/zh-CN.ts`（`as const` 生成 `MessageKey`）、`src/i18n/en-US.ts`（`as const satisfies Messages`，Key 缺失或多余直接编译失败）、`src/i18n/index.ts`（`resolveLocale` / `formatMessage` / `t` / `useI18n`）。
+  - 未引入任何第三方 i18n 包；`useI18n()` 用 `useSyncExternalStore` 订阅模块级语言，切换即时生效。
+  - 界面全量替换硬编码中文：`App.tsx`、Installed、Download、Projects、Build tools、Doctor、Settings、`TerminalConnection`，以及 `lib/ipc.ts` 的桌面应用提示。
+  - Settings「外观与语言」新增界面语言选择器（跟随系统 / 简体中文 / English），保存后界面与托盘立即生效。
+  - 原生托盘菜单项（`尚未选择 Java 环境` / `打开 JDeck` / `设置` / `退出`）与 Tooltip（`JDeck · Java 环境控制台`）由同一映射随 `config.language` 切换。
+  - 系统语言探测：Windows 读取 `HKCU\Control Panel\International\LocaleName`（只读），其他平台读取 `LC_ALL` / `LC_MESSAGES` / `LANG`；无法判定时回落简体中文。
+- **Gradle 镜像源与缓存管家**（`crates/jdeck-core/src/gradle.rs`）
+  - 探测 `GRADLE_USER_HOME`（仅接受绝对路径）或 `~/.gradle`，识别 `init.d/jdeck-mirrors.gradle` 的存在性、归属与预设。
+  - 一键切换官方源 / 阿里云 / 腾讯云 / 华为云。通过 Gradle **官方 `init.d` 机制**映射 `mavenCentral()` / `google()` / `gradlePluginPortal()`，**不修改任何项目的 `build.gradle`**。
+  - 展示 `caches` 体积、`gradle` 可执行文件与版本（缺失时友好提示，不报错）、备份清单。
+  - 写入前置备份（原脚本 + after 快照 + JSON receipt，位于 `<JDECK_HOME>/backups/`），同目录临时文件 `sync_all` 后原子替换；脚本被手工改写（托管标记存在但与任何预设都不一致）或同名文件非 JDeck 生成时**拒绝覆盖**；恢复执行 compare-before-restore。
+  - 幂等：内容未变化时不写盘、不产生新备份；官方源在无托管脚本时为空操作。
+- **应用内版本更新检查**（`crates/jdeck-core/src/updater.rs`）
+  - 复用 `transport::CurlClient`（系统 `curl`，强制 HTTPS、`--proto =https`、遵循用户代理配置、`--max-time`、可取消）请求 `https://api.github.com/repos/<owner>/<repo>/releases/latest`。
+  - 版本比较使用 `semver`，忽略 build metadata，预发布版按 semver 规则排序；非法 tag 与损坏 JSON 均给出可读错误。
+  - 按当前 OS / 架构推荐资产：Windows x64 `.exe` → `.msi` → `.zip`；Windows arm64 同序；macOS `.dmg` → `.tar.gz`（含 universal 单候选回退）；Linux `.AppImage` → `.deb` → `.tar.gz`。无匹配时仍报告新版本。
+  - Settings 新增「关于与更新」卡片：当前版本、一键检查 / 取消、新版本摘要、推荐资产、前往下载页；离线失败给出友好提示且不破坏页面其他状态。
+  - `open_external_url` 双重校验：仅 `https://`、无凭据、无控制字符，且主机必须是 `github.com` 或其子域；随后交给平台隔离的打开函数（Windows 以单个 argv 传给 `explorer.exe`，不做 shell 解析）。
+  - `plan/RELEASE_SIGNING.md`：记录未来启用 Tauri Updater 签名热更新的密钥生成、GitHub Secrets、`latest.json`、CI 注入与验收清单；明确 `v0.3.0` **未**启用静默自动更新。
+- **构建工具页**：原 Maven 页面升级为 `Build tools` 双 Tab（Maven / Gradle），侧边栏仍为 6 项。
+- **双语文档**：`README.md`（简体中文）与新增 `README_EN.md`（English），架构图、离线门禁、测试规模、安全边界两版对齐。
+- **新增测试**：Gradle 9 项、Updater 8 项、配置语言兼容与托盘映射 5 项、Node i18n 词典一致性 8 项。
+
+### 变更
+
+- 左侧导航 `Page` 值由 `"maven"` 改为 `"buildtools"`，页面标题随语言切换。
+- 全项目版本统一为 `0.3.0`（根 `Cargo.toml`、`Cargo.lock`、`package.json`、`package-lock.json`、`src-tauri/tauri.conf.json`、`src/App.tsx` 版本徽标）。
+- 测试基线从 96 项 Rust + 6 项 Node 增长到 **118 项 Rust + 14 项 Node**；既有测试**未修改、未放宽、未 `#[ignore]`**。
+
+### 兼容性
+
+- `config.json` 的 `schema_version` 仍为 `1`。新增 `language` 字段带 `#[serde(default)]`，`v0.1.0` / `v0.2.0` 的配置可直接启动并自动补默认值（`system`），无需迁移或手工编辑。
+- `settings` 的 `language` 同样带 `#[serde(default)]`，并纳入保存失败时的回滚，避免部分字段回滚不一致。
+- 新增**唯一**外部 crate：`semver = "1"`（`1.0.28`，本地 Cargo 缓存已存在，仅由 `downloads` feature 启用）；未新增任何 npm 依赖。`cargo check -p jdeck-core --no-default-features --offline --locked` 仍通过，Shim 依赖树不变。
+
+### 安全
+
+- Gradle 脚本仅在 `<GRADLE_USER_HOME 或 ~/.gradle>/init.d/` 写入单个带托管标记的文件；不改项目构建文件、不改 Gradle 版本、不下载依赖。
+- 更新检查**不下载、不替换、不静默安装**任何东西；仅打开 `https://github.com` 系链接。
+- 所有会写盘的测试只使用临时目录与显式 Gradle home，**未读写真实 `~/.gradle`、`~/.m2`、`HKLM` 或用户终端 Profile**。
+
+### 已知范围说明
+
+- `doctor.rs` 返回的体检标题与详情属 Rust 侧运行时文案，本版未纳入翻译（`V0_3_PLAN.md` 范围为前端硬编码中文与原生托盘）；英文界面下该部分仍显示中文。
+
+### 交付产物（Windows x64）
+
+| 产物 | 路径 |
+| :--- | :--- |
+| 便携 ZIP | `output/portable/JDeck_0.3.0_x86_64-pc-windows-msvc_portable_<hash>.zip` |
+| NSIS 安装包 | `target/release/bundle/nsis/JDeck_0.3.0_x64-setup.exe` |
+| MSI 安装包 | `target/release/bundle/msi/JDeck_0.3.0_x64_en-US.msi` |
+
+摘要见 `output/v0.3.0-windows-SHA256SUMS.txt`。
+
+---
+
+## [0.2.0] - 2026-12-09
+
+> 项目级环境绑定、CMD / PowerShell 双终端接入、Maven 管家、伴生 CLI 与 Windows 全套交付包。
+
+### 新增
+
+- **项目级环境绑定（Projects）**（`crates/jdeck-core/src/projects.rs`）
+  - 识别 Maven `pom.xml`（`maven.compiler.source` / `java.version`，含属性引用）与 Gradle `build.gradle`（toolchain / `sourceCompatibility`），以及 `.java-version` / `.jdeck.json`。
+  - 版本归一化（如 `1.8` → `8`）；项目状态分为 `matched` / `mismatch` / `missing_jdk`。
+  - 绑定默认只写 `config.json`，路径规范化且幂等去重；可选写入 JDK 主版本 `.java-version`（显式要求时才动项目文件）。已有不同版本文件或 `.jdeck.json` 时保留并报错；解绑清理前比较内容，删除前备份到隔离 home 的 `backups/`。
+  - 前端 Projects 页面支持目录选择、推荐版本一键对齐、缺失主版本跳转下载中心预选，具备 loading / empty / error / retry 与防重复操作。
+- **Windows PowerShell 全终端接入**（`crates/jdeck-core/src/terminal/powershell_profile.rs`）
+  - 同时管理 Windows PowerShell 5.1 与 PowerShell 7+ 用户 Profile，以标记块幂等前置 `<JDECK_HOME>/shims`；保留 UTF-8 BOM 与块外内容。
+  - 安装前写 `backups/ps-profile-*.json` 并维护 `ps-integration-receipt.json`，Profile 采用同目录临时文件原子替换。
+  - 卸载按 before / after / 当前内容比较：未变时精确恢复；存在块外后续编辑时仅剥除 JDeck 块；损坏或意外变化则停止覆盖。重复安装 / 卸载均幂等。
+- **单实例主窗口唤起**：二次启动时通过已缓存 `windows-sys` 查找标题为 JDeck 的既有窗口，排除自身 PID，恢复并置前；新进程以退出码 0 退出。
+- **Maven 镜像源管家**（`crates/jdeck-core/src/maven.rs`）
+  - 探测 `mvn`、`settings.xml`、镜像与 `localRepository`，统计仓库体积。
+  - 官方 / 阿里云 / 腾讯云 / 华为云切换采用标记块与精准文本替换，保留 `servers` / `profiles` / `proxies`、未知 mirror、注释与 CDATA；修改幂等，恢复执行 compare-before-restore，原缺失文件也可安全恢复。
+  - 前端 Maven 页面提供镜像、仓库路径、体积、`mvn` 状态、备份列表与确认恢复。
+- **伴生 CLI**（`crates/jdeck-cli`）
+  - 零外部参数解析依赖，提供 `--version` / `--help` / `ls` / `list` / `current` / `use` / `local [--file]` / `projects` / `doctor`；与 GUI 共享同一配置与文件锁，可安全并发。
+  - `ls` / `list` 同时标注全局当前与当前目录实际生效项；`doctor` 保持严格只读。
+  - 6 个真实二进制集成测试覆盖全部子命令与错误退出码。
+- **构建工具页**（当时的 Maven 单页）：镜像、仓库、备份三块信息与操作。
+- **发布前独立审查修复**：生产 Tauri 无扩展名 `jdeck-cli` 资源部署探测、解绑配置提交失败时恢复已删除版本文件、PowerShell 多 Profile 或 receipt 写入失败时逆序原子回滚、阿里云预设统一为 `repository/public`（仍识别旧 central 配置）、Windows `Shims` 大小写识别、Maven / Gradle 混合项目来源优先级。
+
+### 变更
+
+- Shim 部署自动识别相邻 `jdeck-cli(.exe)`，以同一 staging 原子事务安装为 `jdeck(.exe)`；manifest 增 `serde default` 的 CLI 标记，未知文件防护保留。`prepare-shim`、Tauri resources、便携包与 `verify-bundle` 均覆盖 CLI。
+- 全项目版本统一为 `0.2.0`；README 更新 M6–M8 能力与使用边界。
+- 测试基线从 48 项 Rust + 6 项 Node 增长到 **96 项 Rust + 6 项 Node**。
+
+### 兼容性
+
+- `config.json` 的 `schema_version` 保持 `1`，新增项目绑定与 CLI 相关字段均带 `#[serde(default)]`，`v0.1.0` 配置可直接升级。
+- 未新增外部 crate，`cargo check -p jdeck-core --no-default-features` 门禁持续通过。
+
+### 安全
+
+- Maven 只替换 JDeck 标记的 `mirror` 与 `localRepository`，恢复前确认文件仍与备份后的状态一致，拒绝覆盖后续用户修改。
+- 测试只使用临时目录与隔离注册表键，**未写真实 PowerShell Profile、Maven settings 或系统 HKLM**。
+
+### 交付产物（Windows x64）
+
+| 产物 | 大小（字节） | SHA-256 |
+| :--- | ---: | :--- |
+| `JDeck_0.2.0_x86_64-pc-windows-msvc_portable_e12135eac4cd.zip` | 2,995,734 | `e6ff6b41eb826ea46cdc61fc4ef754e9af992237b81d9337b09070d468c0037f` |
+| `JDeck_0.2.0_x64-setup.exe` | 2,043,670 | `4bbeb5270369ec5985d089b0097f77ac9989be9c8260d3e0eecd156470f0c88e` |
+| `JDeck_0.2.0_x64_en-US.msi` | 3,358,720 | `cca1f5d154a4a20e6845cc17ec6a98a727972aa5a301ba4bb299fa808bcba60c` |
+
+---
+
+## [0.1.0] - 2026-12-01
+
+> MVP 核心闭环：本地 JDK 管理、原生 Shim 热切换、在线 JDK 商店与环境体检。
+
+### 新增
+
+- **工程脚手架**：Tauri v2 + React + TypeScript + Cargo Workspace 分层（`crates/jdeck-core` / `crates/jdeck-shim` / `crates/jdeck-cli` / `src-tauri`）。
+- **配置管理**：`~/.jdeck/config.json`（`schema_version: 1`），原子写入 + 文件锁，`JDECK_HOME` 支持绝对路径隔离。
+- **本地 JDK 扫描（Installed）**：优先读取 `release` 文件，兜底执行 `java -version`，解析精确版本、厂商与架构；支持手动选择目录导入（含 macOS `.jdk/Contents/Home`）、打开所在文件夹、复制 `JAVA_HOME`、删除托管 JDK。
+- **原生 Shim 热切换引擎（M2）**
+  - `jdeck-shim` 转发 Java 工具，保留参数、二进制标准流、退出码与子进程 `JAVA_HOME`。
+  - 自动初始化 `~/.jdeck/shims` 与用户级 PATH 注入，`current` Junction（Windows）/ symlink（macOS）同步，切换后广播 `WM_SETTINGCHANGE`。
+  - 已打开的终端无需重启，切换后 `java -version` 即输出新版本。
+- **核心 UI 与托盘（M3）**：Installed / Settings 页面、系统托盘快速切换、暗黑 / 浅色 / 跟随系统主题。
+- **在线 JDK 商店（Download，M4）**
+  - 接入 Foojay Disco API v3，按主版本（8 / 11 / 17 / 21 / 25）与发行商（Temurin / GraalVM / Corretto / Zulu / Microsoft / Liberica）、LTS 筛选。
+  - HTTP / SOCKS5 代理配置；流式下载 + 实时进度事件 + 取消；SHA-256 完整性校验；系统 `bsdtar` 安全解压（拒绝目录穿越与越界链接）后原子登记。
+  - 同一时间最多两个并发下载；关闭到托盘时下载继续，退出应用会取消任务并清理暂存文件。
+- **环境体检中心（Doctor，M4）**：检测 `shims` 是否在 PATH 最前、Oracle `javapath` 抢占、多个旧 JDK 路径覆盖、`java` 与 `javac` 来源是否一致、macOS Shell 硬编码 `JAVA_HOME`；可自动修复项提供一键修复，其余给出清晰指引，用户环境变更支持备份回退。
+- **发布（M5）**：Windows NSIS / MSI 安装包、便携 ZIP、GitHub Actions 跨平台工作流、README 与架构图。
+
+### 变更
+
+- 测试基线 **48 项 Rust + 6 项 Node**，全部通过、0 ignored。
+
+### 兼容性
+
+- 首个公开版本，无升级路径约束。
+
+### 安全
+
+- 下载通过系统 TLS 校验，禁止 HTTP 降级；未提供可信 SHA-256 的包停止安装。
+- 删除导入项只移除登记；删除托管项要求匹配安装归属记录、受控存储路径与 JDK ID；当前启用或项目绑定的 JDK 无法删除。
+- 未修改真实用户 `PATH`、`JAVA_HOME` 或系统注册表；验收写入均在隔离目录或隔离 HKCU 测试键中完成。
+
+### 交付产物（Windows x64）
+
+| 产物 | 大小（字节） | SHA-256 |
+| :--- | ---: | :--- |
+| `JDeck_0.1.0_x64-setup.exe` | 1,830,054 | `c71cbb979f7ac5af46c5de10c9128726d46705ded85af48f63903aa0e024d1e1` |
+| `JDeck_0.1.0_x64_en-US.msi` | 2,830,336 | `f13cee1bc1c22350d82ddee6dfa0f18122698b20b3dedc07b6c5ca7d9a3316b0` |
+
+### 当时未完成的验收项（如实记录）
+
+- macOS（arm64 / Intel / universal）与 Windows arm64 的原生构建未在对应 runner 上实机执行。
+- 远程 GitHub Actions 未推送触发，CI 产物未核验。
+- 签名证书与 Apple notarization 未配置，产物为未签名构建。
+
+---
+
+## 升级说明
+
+| 从 | 到 | 需要做的事 |
+| :--- | :--- | :--- |
+| `v0.1.0` | `v0.2.0` | 无。`schema_version` 仍为 1，新字段自动补默认值；如需 PowerShell 接入，在新版 Terminal 页面点一次安装。 |
+| `v0.2.0` | `v0.3.0` | 无。`config.json` 可直接复用，`language` 自动补为 `system`；如需 Gradle 镜像，在 Build tools → Gradle 选择一次预设。 |
+| `v0.1.0` | `v0.3.0` | 跨两级升级同样无需迁移；建议升级后运行一次 Doctor 复核环境。 |
+
+降级：`v0.3.0` 写出的 `config.json` 仍是 `schema_version: 1`，多余的 `language` 字段会被旧版本忽略，可安全回退。
+
+## 未发布 / 计划中
+
+- 启用 Tauri Updater 签名静默热更新（密钥与 CI 步骤已设计，见 [`plan/RELEASE_SIGNING.md`](plan/RELEASE_SIGNING.md)）。
+- Doctor 运行时检查文案的多语言支持。
+- macOS 与 Windows arm64 的实机原生构建验收。

@@ -1,6 +1,6 @@
 use crate::{
     config::ConfigStore,
-    model::{Config, JdkSource, ProxyConfig, Theme},
+    model::{Config, JdkSource, Language, ProxyConfig, Theme},
     Error, Result,
 };
 use serde::{Deserialize, Serialize};
@@ -16,6 +16,8 @@ pub struct Settings {
     pub sync_system_java_home: bool,
     pub proxy: ProxyConfig,
     pub theme: Theme,
+    #[serde(default)]
+    pub language: Language,
     pub close_to_tray: bool,
     pub launch_at_login: bool,
 }
@@ -39,6 +41,7 @@ fn apply(config: &mut Config, settings: &Settings) {
     config.sync_system_java_home = settings.sync_system_java_home;
     config.proxy = settings.proxy.clone();
     config.theme = settings.theme;
+    config.language = settings.language;
     config.close_to_tray = settings.close_to_tray;
     config.launch_at_login = settings.launch_at_login;
 }
@@ -99,6 +102,7 @@ pub fn save_settings(
             config.sync_system_java_home = before.sync_system_java_home;
             config.proxy = before.proxy.clone();
             config.theme = before.theme;
+            config.language = before.language;
             config.close_to_tray = before.close_to_tray;
             config.launch_at_login = before.launch_at_login;
             Ok(())
@@ -201,6 +205,7 @@ mod tests {
             sync_system_java_home: false,
             proxy: config.proxy.clone(),
             theme: Theme::Dark,
+            language: Language::EnUs,
             close_to_tray: false,
             launch_at_login: false,
         }
@@ -216,6 +221,7 @@ mod tests {
         assert_eq!(updated.jdks, before.jdks);
         assert!(updated.revision > before.revision);
         assert_eq!(updated.theme, Theme::Dark);
+        assert_eq!(updated.language, Language::EnUs);
         assert!(!updated.close_to_tray);
         let mut invalid = settings(&updated);
         invalid.proxy.enabled = true;

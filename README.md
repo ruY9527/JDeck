@@ -1,8 +1,12 @@
 # JDeck
 
+**其他语言 / Other languages:** [English](README_EN.md)
+
 The modern visual control deck for your Java environments.
 
-JDeck 是基于 Tauri v2、Rust 与 React 的 Windows / macOS Java 环境管理工具。唯一设计依据为 [项目规划](plan/JDeck_Plan.md)，实际完成状态与命令结果见 [实施进度](plan/PROGRESS.md)。当前版本号为 `0.2.0`，包含项目级 JDK 绑定、PowerShell 接入、Maven 配置管家与伴生 CLI；macOS 安装包仍需在对应宿主验证。
+JDeck 是基于 Tauri v2、Rust 与 React 的 Windows / macOS Java 环境管理工具：把「本机有哪些 JDK、当前用哪一个、哪些项目该用哪一个」这三件事变成可视、可回滚、可脚本化的操作。唯一设计依据为[项目规划](plan/JDeck_Plan.md)与 [`v0.3.0` 迭代设计](plan/V0_3_PLAN.md)，逐阶段真实验证结果见[实施进度](plan/PROGRESS.md)，版本演进见 [CHANGELOG](CHANGELOG.md)。
+
+当前版本 `0.3.0`：在 `v0.2.0`（Projects 项目绑定、CMD / PowerShell 双终端接入、Maven 管家、伴生 CLI、Windows 全套交付包）基础上，新增**中英双语界面与原生托盘**、**Gradle 镜像源管家**与**应用内版本更新检查**。
 
 ## 能力
 
@@ -12,17 +16,28 @@ JDeck 是基于 Tauri v2、Rust 与 React 的 Windows / macOS Java 环境管理�
 - Foojay Disco v3 版本 / 厂商 / LTS 筛选，HTTP / SOCKS5 代理，实时下载进度、取消、SHA-256 校验与 ZIP / tar.gz 安装。
 - Projects 识别 Maven / Gradle 与本地版本文件，按项目绑定 JDK，支持推荐版本对齐和真实 Shim 自动切换。
 - Windows CMD AutoRun 与 PowerShell 5.1 / 7+ Profile 幂等接入；二次启动会唤起已有主窗口。
-- Maven 管家切换官方、阿里云、腾讯云、华为云镜像，修改本地仓库并保留其他 XML 配置，支持备份与安全恢复。
+- **构建工具管家**：Maven 与 Gradle 双 Tab。Maven 切换官方 / 阿里云 / 腾讯云 / 华为云镜像、修改本地仓库并保留其他 XML 配置；Gradle 通过官方 `init.d` 脚本注入镜像，不触碰任何项目的 `build.gradle`，并展示 `caches` 体积、`gradle` 版本与备份清单。
+- **中英双语**：零依赖强类型 TypeScript 词典，界面、系统托盘菜单与 Tooltip 随语言设置实时切换（跟随系统 / 简体中文 / English）。
+- **应用内更新检查**：经系统 `curl` 读取 GitHub Releases，`semver` 比较版本，按当前 OS / 架构推荐安装包，只有 `https://github.com` 链接可被打开。
 - `jdeck` 伴生 CLI 提供 `ls`、`current`、`use`、`local`、`projects`、`doctor`，与 GUI 共享同一配置和文件锁。
 - Doctor 检查 PATH、Oracle javapath、java / javac 来源、固定路径和 Shell 配置；用户环境变更支持备份回退。
 
-Updater 和国际化属于后续版本。
+## 界面速览
+
+| 页面 | 作用 |
+| :--- | :--- |
+| 已安装 Installed | 当前 JDK 卡片、启用、验证 Shim、导入 / 删除托管安装 |
+| 项目环境 Projects | Maven / Gradle 推荐版本、项目级绑定、一键对齐 |
+| 下载中心 Download | Foojay 在线筛选、并发限制、进度与取消 |
+| 构建工具 Build tools | Maven / Gradle 镜像、仓库与缓存、备份恢复 |
+| 环境体检 Doctor | 得分、逐项检查、自动修复与手动指引、环境备份回退 |
+| 设置 Settings | 存储目录、终端与桌面、代理、外观与语言、关于与更新 |
 
 ## 架构
 
 ```mermaid
 flowchart TD
-  UI[React + TypeScript + Zustand] -->|IPC| App[Tauri v2 + 原生托盘]
+  UI[React + TypeScript + Zustand + i18n] -->|IPC| App[Tauri v2 + 原生托盘]
   App --> Core[jdeck-core]
   Shell[终端 Java 命令] --> Shim[jdeck-shim]
   Shim -->|读取配置并选择版本| Java[真实 JDK 子进程]
@@ -30,15 +45,16 @@ flowchart TD
   Shim --> Config
   Core --> OS[Windows / macOS 隔离模块]
   Core --> Download[系统 curl / bsdtar + SHA-256]
+  Core --> Updater[GitHub Releases + semver]
+  Core --> Mirrors[Maven XML / Gradle init.d]
   CLI[jdeck CLI] --> Core
-  Core --> Projects[项目绑定与 Maven 配置]
 ```
 
-`crates/jdeck-core` 包含配置、选择、扫描、下载、项目绑定、Maven 配置、环境事务与体检；`manager` / `downloads` 功能可关闭。`crates/jdeck-cli` 只使用标准库解析参数并复用 core。`crates/jdeck-shim` 仅启用轻量选择逻辑，不引入 Tauri、网络、哈希、注册表或 GUI 依赖。`src-tauri` 负责桌面生命周期、IPC、后台任务和事件，前端不直接访问文件系统。
+`crates/jdeck-core` 包含配置、选择、扫描、下载、项目绑定、Maven / Gradle 配置、更新检查、环境事务与体检；`manager` / `downloads` 功能可关闭。`crates/jdeck-cli` 只使用标准库解析参数并复用 core。`crates/jdeck-shim` 仅启用轻量选择逻辑，不引入 Tauri、网络、哈希、注册表或 GUI 依赖（`cargo check -p jdeck-core --no-default-features` 长期作为门禁）。`src-tauri` 负责桌面生命周期、IPC、后台任务、托盘与事件，前端不直接访问文件系统。
 
 ## 开发
 
-需要 Node.js 22+、Rust stable、Windows MSVC C++ Build Tools / WebView2，或 macOS Xcode Command Line Tools。下载功能使用系统自带的 `curl` 与支持 ZIP / tar.gz 的 BSD tar；Doctor 会检查这两个程序是否存在。
+需要 Node.js 22+、Rust stable、Windows MSVC C++ Build Tools / WebView2，或 macOS Xcode Command Line Tools。下载与更新检查使用系统自带的 `curl`，解包使用支持 ZIP / tar.gz 的 BSD tar；Doctor 会检查这两个程序是否存在。
 
 ```sh
 npm ci
@@ -47,13 +63,15 @@ npm run prepare:shim
 npm run tauri -- dev
 ```
 
-Windows 已有本地构建时，可在项目根目录的常规 PowerShell 中运行 `./scripts/start-jdeck.ps1`；加 `-Build` 可先重新构建。该入口使用正常用户配置，并将程序与资源放入独立的版本目录，避免继续打开之前 `output/desktop-validation-*` 中的旧测试程序。需要明确使用某个隔离配置时传入 `-ProfileDirectory <绝对目录>`。
+Windows 已有本地构建时，可在项目根目录的普通命令窗口运行 `./scripts/start-jdeck.ps1`（加 `-Build` 先重新构建）；`-ProfileDirectory <绝对目录>` 可指定隔离配置。
 
-如果系统拒绝创建 `current` 目录联接：未开启用户 `JAVA_HOME` 同步且不存在旧 `current` 时，桌面启用可只提交 Shim 版本切换，页面持续显示固定路径未就绪。此时 IDE 请直接选择真实 JDK 目录。开启同步、存在旧 `current` 或发生其他错误时仍停止启用并保留原状态；不会要求自动提权或放宽系统权限。原始 Junction 测试继续严格要求真实链接成功。
+如果系统拒绝创建 `current` 目录联接：未开启用户 `JAVA_HOME` 同步且不存在旧 `current` 时，桌面启用可只提交 Shim 版本切换，页面持续显示固定路径未就绪。此时 IDE 请直接选择真实 JDK 目录。开启同步、存在旧 `current` 或发生其他错误时仍停止启用并保留原状态；不会要求自动提权或放宽系统权限。
 
-准备脚本只从本地缓存编译 Shim 与 CLI；`cargo fetch` 需先完成一次。`beforeDevCommand` / `beforeBuildCommand` 会自动重新准备对应架构的 Shim 与 CLI 并打入资源，安装后的应用无需依赖源码目录。
+准备脚本只从本地缓存编译 Shim 与 CLI；`beforeDevCommand` / `beforeBuildCommand` 会自动重新准备对应架构的 Shim 与 CLI 并打入资源，安装后的应用无需依赖源码目录。
 
-已有依赖时可完全离线验证：
+### 离线门禁
+
+已有依赖时可完全离线验证（`v0.3.0` 的全部产品门禁即此清单）：
 
 ```sh
 cargo fmt --all -- --check
@@ -66,14 +84,28 @@ npm test
 npm run build
 ```
 
-Windows 汇总验证（默认遇到失败停止；可用 `-ContinueOnFailure` 收集全部结果，最终仍返回非零）：
+Windows 汇总验证（默认遇到失败停止；`-ContinueOnFailure` 收集全部结果，最终仍返回非零）：
 
 ```powershell
 .\scripts\verify-project.ps1
 .\scripts\verify-project.ps1 -Online -Proxy http://127.0.0.1:7897
 ```
 
-完整日志位于 `output/verification/<UTC时间>/`。若系统 `rustup.exe` 崩溃，已有 [本地工具链诊断](scripts/resolve-rustup.ps1)，只在项目输出目录准备兼容代理，不替换系统文件。
+### 测试规模
+
+`v0.3.0` 基线为 **118 项 Rust 测试 + 14 项 Node 测试**，全部通过、0 ignored：
+
+| 分组 | 数量 | 覆盖 |
+| :--- | ---: | :--- |
+| `src-tauri` | 6 | 下载任务注册表、陈旧事件、托盘双语映射 |
+| `jdeck-cli` | 8 | 真实二进制子命令与错误退出码 |
+| `jdeck-core` 单元 | 91 | 配置、选择、Shim、环境事务、下载、Maven、Gradle、Updater、i18n 配置 |
+| `jdeck-core` 集成 | 9 | 真实扫描与配置失败原子性 |
+| Shim 转发 | 3 | 真实子进程 argv / stdio / 退出码 / `JAVA_HOME` |
+| 项目绑定 | 1 | 真实 Shim 多项目切换 |
+| Node | 14 | 启动器架构、进度竞态、i18n 词典一致性 |
+
+所有会写盘的测试只使用临时目录与隔离注册表键，**不会读写真实的 `~/.gradle`、`~/.m2`、`HKLM` 或用户终端 Profile**。
 
 ## 使用
 
@@ -82,16 +114,32 @@ Windows CMD 首次接入与系统 PATH 抢占的处理见 [CMD 接入说明](pla
 1. 打开 Installed，等待扫描或选择目录导入完整 JDK。启用一个版本后，Settings 可初始化用户 PATH。
 2. 首次安装 PATH 后，新开终端一次。之后从窗口或托盘切换版本，同一个终端再次执行 `java -version` 即读取新配置。
 3. 对直接读取 `JAVA_HOME` 的 IDE，可在 Settings 开启用户 `JAVA_HOME` 同步，并将 IDE 配置指向 `~/.jdeck/current`。已运行程序不会自动刷新继承的环境变量，IDE 自身缓存可能需要重新加载。
-4. Download 选择发行商与版本，完成 SHA-256 校验和安装后出现在 Installed；同一时间最多下载两个 JDK。关闭到托盘时下载继续，退出应用会取消任务并清理暂存文件。应用运行期间保留最近 50 个已结束任务；前端重载可恢复结果，旧事件不会回退进度，重试使用独立任务。
+4. Download 选择发行商与版本，完成 SHA-256 校验和安装后出现在 Installed；同一时间最多下载两个 JDK。关闭到托盘时下载继续，退出应用会取消任务并清理暂存文件。
 5. Projects 添加项目目录后自动识别 Java 推荐版本；默认绑定只写 JDeck 配置，可选写入 `.java-version`。缺少推荐 JDK 时可跳转下载中心并预选主版本。
 6. 终端连接页分别管理 CMD 与 PowerShell 5.1 / 7+。Profile 只维护 JDeck 标记块，卸载时保留块外后续编辑。
-7. Maven 页面切换镜像或本地仓库；所有修改先备份到 `JDECK_HOME/backups`，恢复采用 compare-before-restore。
-8. CLI 在 Shim 部署后位于 `<JDECK_HOME>/shims/jdeck.exe`（macOS 为 `jdeck`）；`jdeck local <major> --file` 才会写当前项目的版本文件。
-9. Doctor 提供可自动修复项与手动处理说明。恢复备份前会检查当前内容是否仍与原操作结果一致，拒绝覆盖后续用户修改。
+7. 构建工具页在 Maven / Gradle 之间切换。所有修改先备份到 `JDECK_HOME/backups`，恢复采用 compare-before-restore；Gradle 只写 `init.d/jdeck-mirrors.gradle`，且拒绝覆盖被手工改写或非 JDeck 的脚本。
+8. Settings 的「外观与语言」可切换跟随系统 / 简体中文 / English，保存后界面与托盘立即生效；「关于与更新」可检查新版本并打开下载页。
+9. CLI 在 Shim 部署后位于 `<JDECK_HOME>/shims/jdeck.exe`（macOS 为 `jdeck`）；`jdeck local <major> --file` 才会写当前项目的版本文件。
+10. Doctor 提供可自动修复项与手动处理说明。恢复备份前会检查当前内容是否仍与原操作结果一致，拒绝覆盖后续用户修改。
 
 如果 Windows **机器级 PATH** 中 Java 排在用户 PATH 之前，用户级写入不能改变该顺序。请按 Doctor 指引手动调整机器级项；JDeck 只读写 HKCU 用户变量，不自动覆盖系统 PATH。
 
 Windows 使用 Directory Junction 维护 `current` 并广播 `WM_SETTINGCHANGE`。macOS 使用 symlink，并在 `.zshrc` / `.bash_profile` 写入有起止标记的注释块；写入前保存原始内容。符号链接形式的 Shell 配置文件要求手动整合，避免替换用户链接。
+
+### CLI 命令
+
+`jdeck` 与 GUI 共享同一 `config.json` 与文件锁，可安全并发使用。
+
+| 命令 | 说明 |
+| :--- | :--- |
+| `jdeck --version` / `jdeck --help` | 版本（读取 `CARGO_PKG_VERSION`）与用法 |
+| `jdeck ls` / `jdeck list` | 列出已登记 JDK；标注全局当前与当前目录的实际生效项 |
+| `jdeck current` | 显示全局选择与当前目录解析结果 |
+| `jdeck use <id\|major>` | 切换全局 JDK |
+| `jdeck local <major>` | 仅对当前目录生效（写入 `.jdeck.json` 绑定） |
+| `jdeck local <major> --file` | 额外写入 `.java-version`（显式要求时才改项目文件） |
+| `jdeck projects` | 列出项目绑定及其推荐版本状态 |
+| `jdeck doctor` | 只读环境体检，不修改任何配置 |
 
 ## Shim 优先级
 
@@ -102,40 +150,40 @@ Windows 使用 Directory Junction 维护 `current` 并广播 `WM_SETTINGCHANGE`�
 | 3 | 配置文件 `projects` 中匹配最长目录边界的映射 |
 | 4 | `global_jdk_id` |
 
-显式版本无匹配时返回错误，避免悄悄使用另一个 JDK。默认数据目录为 `~/.jdeck`；开发时可设绝对路径 `JDECK_HOME` 使用隔离配置。已有 `schema_version: 1` 配置会补齐新字段默认值。
+显式版本无匹配时返回错误，避免悄悄使用另一个 JDK。默认数据目录为 `~/.jdeck`；开发时可设绝对路径 `JDECK_HOME` 使用隔离配置。已有 `schema_version: 1` 配置会补齐新字段默认值（`language` 等），`v0.1.0` / `v0.2.0` 配置可直接升级。
 
-## 下载与删除边界
+## 安全与回滚边界
 
-下载通过系统 TLS 校验，禁止 HTTP 降级；代理配置保存在本地配置文件。未提供可信 SHA-256 的包会停止安装。归档先校验路径再解压，拒绝目录穿越与越界链接；暂存目录不参与扫描。校验成功且识别出唯一完整、本机架构 JDK 后，才移动到最终目录并原子登记。
+**下载与安装**：通过系统 TLS 校验，禁止 HTTP 降级；代理配置只保存在本地配置文件。未提供可信 SHA-256 的包会停止安装。归档先校验路径再解压，拒绝目录穿越与越界链接；暂存目录不参与扫描。校验成功且识别出唯一完整、本机架构 JDK 后，才移动到最终目录并原子登记。
 
-删除导入项只移除登记。删除托管项要求匹配安装归属记录、受控存储路径和 JDK ID；当前启用或项目绑定的 JDK 无法删除。修改存储目录不会移动旧安装；旧托管项无法证明新目录内归属时会拒绝删除文件。
+**删除**：删除导入项只移除登记。删除托管项要求匹配安装归属记录、受控存储路径和 JDK ID；当前启用或项目绑定的 JDK 无法删除。
+
+**Maven**：只替换 JDeck 标记的 `mirror` 与 `localRepository`，保留 `servers` / `profiles` / `proxies`、未知镜像、注释与 CDATA；恢复前确认文件仍与备份后的状态一致。
+
+**Gradle**：写入 `<GRADLE_USER_HOME 或 ~/.gradle>/init.d/jdeck-mirrors.gradle`，头部固定 `// Managed by JDeck - Gradle mirrors`；脚本被手工改写（与任何预设都不一致）或同名文件非 JDeck 生成时拒绝覆盖；每次写入 / 移除前备份原脚本，原子替换，恢复同样执行 compare-before-restore。
+
+**更新检查**：只请求 `https://api.github.com/.../releases/latest`，复用系统 `curl` 与用户代理配置；不自动下载、不自动替换、不静默安装。`open_external_url` 只接受 `https://` 且主机为 `github.com` 或其子域的链接，凭据 URL 与其余协议一律拒绝。未来启用签名热更新的密钥与 CI 步骤见 [RELEASE_SIGNING.md](plan/RELEASE_SIGNING.md)。
 
 ## 构建与发布
 
 ```sh
-npm run tauri -- build -- --offline --locked
+node scripts/prepare-shim.mjs
+npm run tauri -- build --bundles nsis,msi -- --offline --locked
+node scripts/verify-bundle.mjs --target=x86_64-pc-windows-msvc --host
 ```
 
 Windows 生成 NSIS / MSI，macOS 生成 `.app` / `.dmg`。安装器工具链如 NSIS / WiX 需要首次联网准备，Rust 离线参数不能替代它们。跨架构时设置 `JDECK_BUILD_TARGET` 与 CLI `--target` 为相同值；Apple universal 需安装两个 Rust target，准备脚本调用 `lipo` 合并 Shim。
 
-[GitHub Actions](.github/workflows/desktop.yml) 包含 Windows x64 / arm64、macOS arm64 / Intel 检查，以及两个 Windows 和三个 macOS 打包任务。只有全部检查通过后才打包；`v*` 标签强制执行真实在线安装验收，并生成草稿 Release，不自动公开发布。签名证书与 Apple notarization 凭据未配置，当前工作流产物为未签名构建，正式分发前需要配置并验证。
+[GitHub Actions](.github/workflows/desktop.yml) 覆盖 Windows x64 / arm64、macOS arm64 / Intel 的格式、编译、Clippy、全量测试、精简 Shim check、`npm run test`（含 i18n 词典一致性）、前端构建，然后才打包安装器；Windows runner 另外用 `package-portable.ps1 -Build` 产出便携 ZIP，全部随 `v*` 标签进入草稿 Release。签名证书与 Apple notarization 凭据未配置，当前工作流产物为未签名构建。
 
-准备资源时检查 Shim 与 CLI 的 PE / Mach-O 架构；打包后再次核对资源中的两者与准备结果完全一致，并要求目标平台的安装器全部存在。每个目标随安装器提供独立的 `SHA256SUMS-<target>.txt`。Windows 本地调试二进制可单独检查资源：
-
-```sh
-node scripts/verify-bundle.mjs --debug --host --staged-only
-```
-
-项目使用 [MIT License](LICENSE)。
-
-Windows 优化 Release 便携包（附源码可选）可直接生成，不依赖 NSIS / WiX 工具链：
+Windows 便携包（附源码可选）不依赖 NSIS / WiX：
 
 ```powershell
 .\scripts\package-portable.ps1 -Build -IncludeSource
 ```
 
-解压到可写目录后双击 `Start-JDeck.cmd`。程序、Shim 与 CLI 资源保持同目录，配置和 WebView 数据在旁边的 data 目录；首次接入后 CLI 部署为 `data/profile/shims/jdeck.exe`。该产物使用真实 Release 构建，不替代 NSIS/MSI 安装器或 macOS/arm64 验收。最新逐阶段结果见 [M3–M5 执行核对](plan/M3_M5_STATUS_20261201.md)。
+解压到可写目录后双击 `Start-JDeck.cmd`。程序、Shim 与 CLI 资源保持同目录，配置和 WebView 数据在旁边的 data 目录。该产物使用真实 Release 构建，不替代 NSIS/MSI 安装器或 macOS / arm64 验收。
 
-逐里程碑门禁、真实 Shim / PowerShell / CLI 隔离测试和 Windows 发布校验记录见 [实施进度](plan/PROGRESS.md)。Windows arm64、macOS 编译与桌面交互仍需对应宿主或 CI 验证；本地自动化不会写入真实 HKLM、PowerShell Profile 或 Maven settings。
+项目使用 [MIT License](LICENSE)。
 
-参考：[Tauri v2 配置](https://v2.tauri.app/reference/config/)、[Foojay Disco API](https://github.com/foojayio/discoapi)、[GitHub 托管 Runner](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)。
+参考：[Tauri v2 配置](https://v2.tauri.app/reference/config/)、[Gradle init scripts](https://docs.gradle.org/current/userguide/init_scripts.html)、[Foojay Disco API](https://github.com/foojayio/discoapi)、[GitHub Releases API](https://docs.github.com/en/rest/releases/releases)、[GitHub 托管 Runner](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)。

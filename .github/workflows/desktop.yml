@@ -112,6 +112,10 @@ jobs:
         run: npm run tauri -- build --target ${{ matrix.target }} --bundles ${{ matrix.bundles }} -- --offline --locked
       - name: Verify packaged launchers and create checksums
         run: node scripts/verify-bundle.mjs --target=${{ matrix.target }}
+      - name: Package portable ZIP
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./scripts/package-portable.ps1 -Build
       - uses: actions/upload-artifact@v4
         with:
           name: JDeck-${{ matrix.target }}
@@ -120,6 +124,7 @@ jobs:
             target/${{ matrix.target }}/release/bundle/**/*.msi
             target/${{ matrix.target }}/release/bundle/**/*.dmg
             target/${{ matrix.target }}/release/bundle/SHA256SUMS-*.txt
+            output/portable/**/*.zip
           if-no-files-found: error
 
   release:
@@ -143,4 +148,5 @@ jobs:
             installers/**/*.exe
             installers/**/*.msi
             installers/**/*.dmg
+            installers/**/*.zip
             installers/**/SHA256SUMS-*.txt

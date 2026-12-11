@@ -1,17 +1,19 @@
 import { useCallback, useEffect, useState } from "react";
 import { ArchiveRestore, Check, Cloud, Database, FolderOpen, RefreshCw, ShieldCheck } from "lucide-react";
-import { api } from "../lib/ipc";
-import type { MavenBackup, MavenStatus, MirrorPreset } from "../lib/types";
+import { Button } from "@/components/ui/button";
+import { useI18n, type MessageKey } from "@/i18n";
+import { api } from "@/lib/ipc";
+import type { MavenBackup, MavenStatus, MirrorPreset } from "@/lib/types";
 
-const mirrors: { id: Exclude<MirrorPreset, "custom">; name: string; description: string }[] = [
-  { id: "official", name: "Maven 中央仓库", description: "移除 JDeck 托管镜像，保留其他用户配置。" },
-  { id: "aliyun", name: "阿里云", description: "maven.aliyun.com/repository/public" },
-  { id: "tencent", name: "腾讯云", description: "mirrors.cloud.tencent.com/nexus/repository/maven-public" },
-  { id: "huawei", name: "华为云", description: "repo.huaweicloud.com/repository/maven" },
+const presets: { id: Exclude<MirrorPreset, "custom">; name: MessageKey; description: MessageKey }[] = [
+  { id: "official", name: "maven.preset.official.name", description: "maven.preset.official.description" },
+  { id: "aliyun", name: "maven.preset.aliyun.name", description: "maven.preset.aliyun.description" },
+  { id: "tencent", name: "maven.preset.tencent.name", description: "maven.preset.tencent.description" },
+  { id: "huawei", name: "maven.preset.huawei.name", description: "maven.preset.huawei.description" },
 ];
 
-function formatSize(bytes: number | null): string {
-  if (bytes === null) return "未知";
+function formatSize(bytes: number | null, unknown: string): string {
+  if (bytes === null) return unknown;
   if (bytes < 1024) return `${bytes} B`;
   const units = ["KiB", "MiB", "GiB", "TiB"];
   let value = bytes / 1024;
@@ -23,7 +25,9 @@ function formatSize(bytes: number | null): string {
   return `${value.toFixed(value >= 100 ? 0 : 1)} ${unit}`;
 }
 
-export default function Maven() {
+/** Maven half of the Build tools page. */
+export function MavenPanel() {
+  const { t } = useI18n();
   const [status, setStatus] = useState<MavenStatus | null>(null);
   const [backups, setBackups] = useState<MavenBackup[]>([]);
   const [repository, setRepository] = useState("");
@@ -68,7 +72,7 @@ export default function Maven() {
   };
 
   const restore = async (backup: MavenBackup) => {
-    if (pending || !window.confirm("恢复前会备份当前 settings.xml；仅在文件仍与备份后的状态一致时执行。继续吗？")) return;
+    if (pending || !window.confirm(t("maven.backup.confirm"))) return;
     setPending(`restore:${backup.id}`);
     setError(null);
     setNotice(null);
@@ -77,7 +81,7 @@ export default function Maven() {
       setStatus(next);
       setRepository(next.local_repository_text);
       setBackups(await api.listMavenBackups());
-      setNotice("已恢复备份前的 settings.xml 状态。");
+      setNotice(t("maven.notice.restored"));
     } catch (cause) {
       setError(String(cause));
     } finally {
@@ -98,82 +102,82 @@ export default function Maven() {
 
   return (
     <div className="space-y-6">
-      <header className="page-header">
+      <div className="flex items-start justify-between gap-4">
         <div>
-          <p className="eyebrow">MAVEN WORKSPACE</p>
-          <h2 className="mt-2 text-2xl font-semibold tracking-tight text-foreground">Maven 镜像源管家</h2>
-          <p className="mt-2 text-sm text-muted-foreground">只更新 JDeck 标记的 mirror 与 localRepository，保留 servers、profiles、proxies。</p>
+          <p className="eyebrow">{t("maven.eyebrow")}</p>
+          <h2 className="mt-2 text-2xl font-semibold tracking-tight text-foreground">{t("maven.title")}</h2>
+          <p className="mt-2 text-sm text-muted-foreground">{t("maven.subtitle")}</p>
         </div>
-        <button className="btn-secondary" onClick={() => void refresh()} disabled={loading || disabled}>
-          <RefreshCw size={16} className={loading ? "animate-spin" : ""} />刷新
-        </button>
-      </header>
+        <Button variant="outline" onClick={() => void refresh()} disabled={loading || disabled}>
+          <RefreshCw className={loading ? "animate-spin" : ""} />{t("common.refresh")}
+        </Button>
+      </div>
 
-      {error && <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">{error}</div>}
-      {notice && <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700" role="status">{notice}</div>}
-      {loading && !status && <section className="panel p-8 text-center text-sm text-muted-foreground">正在读取 Maven 配置与本地仓库…</section>}
+      {error && <div className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive" role="alert">{error}</div>}
+      {notice && <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 px-4 py-3 text-sm text-emerald-700 dark:text-emerald-400" role="status">{notice}</div>}
+      {loading && !status && <section className="panel p-8 text-center text-sm text-muted-foreground">{t("maven.loading")}</section>}
 
       {status && <>
         <section className="panel p-5">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
-              <h3 className="flex items-center gap-2 font-medium text-foreground"><Cloud size={17} />镜像源</h3>
-              <p className="mt-1 text-xs text-muted-foreground">{status.settings_exists ? "已读取" : "尚未创建"} · {status.settings_path}</p>
+              <h3 className="flex items-center gap-2 font-medium text-foreground"><Cloud size={17} />{t("maven.mirror.title")}</h3>
+              <p className="mt-1 text-xs text-muted-foreground">{status.settings_exists ? t("maven.mirror.exists") : t("maven.mirror.absent")} · {status.settings_path}</p>
             </div>
-            {status.preset === "custom" && <span className="badge badge-amber">检测到自定义 central 镜像</span>}
+            {status.preset === "custom" && <span className="badge">{t("maven.mirror.customBadge")}</span>}
           </div>
           <div className="mt-4 grid gap-3 md:grid-cols-2">
-            {mirrors.map((mirror) => <button
-              key={mirror.id}
-              className={`rounded-xl border p-4 text-left transition ${status.preset === mirror.id ? "border-foreground bg-muted" : "border-border hover:border-muted-foreground"}`}
-              onClick={() => void update(`mirror:${mirror.id}`, mirror.id, null, `已切换为${mirror.name}。`)}
+            {presets.map((preset) => <button
+              key={preset.id}
+              className={`rounded-xl border p-4 text-left transition ${status.preset === preset.id ? "border-primary bg-primary/5" : "border-border hover:border-muted-foreground"}`}
+              onClick={() => void update(`mirror:${preset.id}`, preset.id, null, t("maven.notice.switched", { name: t(preset.name) }))}
               disabled={disabled}
-              aria-pressed={status.preset === mirror.id}
+              aria-pressed={status.preset === preset.id}
             >
-              <span className="flex items-center justify-between font-medium text-foreground">{mirror.name}{status.preset === mirror.id && <Check size={16} />}</span>
-              <span className="mt-2 block break-all text-xs leading-5 text-muted-foreground">{mirror.description}</span>
+              <span className="flex items-center justify-between font-medium text-foreground">{t(preset.name)}{status.preset === preset.id && <Check size={16} />}</span>
+              <span className="mt-2 block break-all text-xs leading-5 text-muted-foreground">{t(preset.description)}</span>
             </button>)}
           </div>
           <div className="mt-4 space-y-2">
-            <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">当前 mirrors</p>
-            {status.mirrors.length === 0 ? <p className="text-sm text-muted-foreground">未配置镜像，Maven 使用官方中央仓库。</p> : status.mirrors.map((mirror, index) => (
+            <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{t("maven.mirror.current")}</p>
+            {status.mirrors.length === 0 ? <p className="text-sm text-muted-foreground">{t("maven.mirror.empty")}</p> : status.mirrors.map((mirror, index) => (
               <div key={`${mirror.id}:${index}`} className="rounded-lg bg-muted px-3 py-2 text-xs">
                 <span className="font-medium text-foreground">{mirror.name || mirror.id}</span>
-                {mirror.managed && <span className="ml-2 text-emerald-700">JDeck 托管</span>}
-                <span className="ml-2 text-muted-foreground">mirrorOf={mirror.mirror_of || "未设置"}</span>
-                <p className="mt-1 break-all text-muted-foreground">{mirror.url || "未设置 URL"}</p>
+                {mirror.managed && <span className="ml-2 text-emerald-700">{t("maven.mirror.managed")}</span>}
+                <span className="ml-2 text-muted-foreground">{t("maven.mirror.mirrorOf", { value: mirror.mirror_of || t("maven.mirror.mirrorOfEmpty") })}</span>
+                <p className="mt-1 break-all text-muted-foreground">{mirror.url || t("maven.mirror.noUrl")}</p>
               </div>
             ))}
           </div>
         </section>
 
         <section className="panel p-5">
-          <h3 className="flex items-center gap-2 font-medium text-foreground"><Database size={17} />本地仓库</h3>
+          <h3 className="flex items-center gap-2 font-medium text-foreground"><Database size={17} />{t("maven.repository.title")}</h3>
           <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-            <label className="sr-only" htmlFor="maven-repository">本地仓库绝对路径</label>
+            <label className="sr-only" htmlFor="maven-repository">{t("maven.repository.aria")}</label>
             <input id="maven-repository" className="field flex-1" value={repository} onChange={(event) => setRepository(event.target.value)} disabled={disabled} />
-            <button className="btn-secondary" onClick={() => void browseRepository()} disabled={disabled}><FolderOpen size={16} />选择</button>
-            <button className="btn-primary" onClick={() => void update("repository", null, repository, "已更新 Maven 本地仓库路径。")} disabled={disabled || !repository.trim()}>保存路径</button>
+            <Button variant="outline" onClick={() => void browseRepository()} disabled={disabled}><FolderOpen size={16} />{t("maven.repository.choose")}</Button>
+            <Button onClick={() => void update("repository", null, repository, t("maven.notice.repository"))} disabled={disabled || !repository.trim()}>{t("maven.repository.save")}</Button>
           </div>
-          <p className="mt-3 text-sm text-foreground">实际路径：{status.local_repository}</p>
-          <p className="mt-1 text-sm text-foreground">仓库体积：{formatSize(status.local_repository_size)}</p>
+          <p className="mt-3 text-sm text-foreground">{t("maven.repository.actual", { path: status.local_repository })}</p>
+          <p className="mt-1 text-sm text-foreground">{t("maven.repository.size", { size: formatSize(status.local_repository_size, t("common.unknown")) })}</p>
           {status.local_repository_error && <p className="mt-2 text-xs text-amber-700">{status.local_repository_error}</p>}
         </section>
 
         <section className="panel p-5">
-          <h3 className="flex items-center gap-2 font-medium text-foreground"><ShieldCheck size={17} />本机 Maven</h3>
+          <h3 className="flex items-center gap-2 font-medium text-foreground"><ShieldCheck size={17} />{t("maven.cli.title")}</h3>
           {status.mvn_path ? <div className="mt-3 text-sm text-foreground"><p>{status.mvn_version}</p><p className="mt-1 break-all text-xs text-muted-foreground">{status.mvn_path}</p></div> : <p className="mt-3 text-sm text-amber-700">{status.mvn_error}</p>}
           {status.mvn_path && status.mvn_error && <p className="mt-2 text-xs text-amber-700">{status.mvn_error}</p>}
         </section>
 
         <section className="panel p-5">
-          <h3 className="flex items-center gap-2 font-medium text-foreground"><ArchiveRestore size={17} />配置备份</h3>
-          <p className="mt-1 text-xs text-muted-foreground">采用 compare-before-restore；检测到你后续修改时会保留当前文件并停止恢复。</p>
+          <h3 className="flex items-center gap-2 font-medium text-foreground"><ArchiveRestore size={17} />{t("maven.backup.title")}</h3>
+          <p className="mt-1 text-xs text-muted-foreground">{t("maven.backup.hint")}</p>
           <div className="mt-4 space-y-2">
-            {backups.length === 0 ? <p className="text-sm text-muted-foreground">暂无 Maven 配置备份。</p> : backups.map((backup) => (
+            {backups.length === 0 ? <p className="text-sm text-muted-foreground">{t("maven.backup.empty")}</p> : backups.map((backup) => (
               <div key={backup.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border px-3 py-2">
-                <div><p className="font-mono text-xs text-foreground">maven-settings-{backup.id}</p><p className="mt-1 text-xs text-muted-foreground">{backup.original_exists ? "可恢复原文件" : "可恢复为原先无 settings.xml"}</p></div>
-                <button className="btn-secondary" onClick={() => void restore(backup)} disabled={disabled}>恢复此备份</button>
+                <div><p className="font-mono text-xs text-foreground">maven-settings-{backup.id}</p><p className="mt-1 text-xs text-muted-foreground">{backup.original_exists ? t("maven.backup.restorable") : t("maven.backup.absent")}</p></div>
+                <Button variant="outline" onClick={() => void restore(backup)} disabled={disabled}>{t("maven.backup.restore")}</Button>
               </div>
             ))}
           </div>
