@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="zh-CN" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+
+    <title>JDeck — 现代化的 Java 环境可视化控制台</title>
+    <meta
+      name="description"
+      content="JDeck 是基于 Rust + Tauri v2 的 Windows / macOS Java 环境管理工具：原生 Shim 毫秒级热切换、项目级自动隔离、一键下载 OpenJDK、托管 Maven 与 Gradle 镜像，MIT 开源免费。"
+    />
+    <meta
+      name="keywords"
+      content="JDeck,Java 版本管理,JDK 切换,JAVA_HOME,macOS JDK,Windows JDK,Tauri,Rust,OpenJDK,Temurin,Maven 镜像,Gradle 镜像"
+    />
+    <meta name="author" content="JDeck" />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="theme-color" content="#060913" />
+
+    <link rel="canonical" href="https://ruy9527.github.io/JDeck/" />
+    <link rel="icon" type="image/svg+xml" href="%BASE_URL%favicon.svg" />
+    <link rel="apple-touch-icon" href="%BASE_URL%favicon.svg" />
+    <link rel="manifest" href="%BASE_URL%site.webmanifest" />
+
+    <!-- Open Graph / 社交卡片 -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="JDeck" />
+    <meta property="og:locale" content="zh_CN" />
+    <meta property="og:locale:alternate" content="en_US" />
+    <meta property="og:url" content="https://ruy9527.github.io/JDeck/" />
+    <meta property="og:title" content="JDeck — 现代化的 Java 环境可视化控制台" />
+    <meta
+      property="og:description"
+      content="原生 Rust Shim 毫秒级热切换 Java 版本，无需重启终端；项目级自动隔离、一键下载 JDK、Maven / Gradle 镜像管家。"
+    />
+    <meta property="og:image" content="https://ruy9527.github.io/JDeck/og-cover.svg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="JDeck — The Modern Visual Control Deck for Java" />
+
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="JDeck — 现代化的 Java 环境可视化控制台" />
+    <meta
+      name="twitter:description"
+      content="原生 Rust Shim 毫秒级热切换 Java 版本，无需重启终端；项目级自动隔离与 JDK 下载中心。"
+    />
+    <meta name="twitter:image" content="https://ruy9527.github.io/JDeck/og-cover.svg" />
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "JDeck",
+        "applicationCategory": "DeveloperApplication",
+        "operatingSystem": "Windows 10, Windows 11, macOS 11+",
+        "softwareVersion": "0.3.0",
+        "url": "https://ruy9527.github.io/JDeck/",
+        "downloadUrl": "https://github.com/ruY9527/JDeck/releases/latest",
+        "codeRepository": "https://github.com/ruY9527/JDeck",
+        "license": "https://github.com/ruY9527/JDeck/blob/master/LICENSE",
+        "description": "基于 Rust + Tauri v2 的 Windows / macOS Java 环境可视化管理工具，支持原生 Shim 热切换、项目级隔离、JDK 下载与 Maven / Gradle 镜像托管。",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+      }
+    </script>
+
+    <script>
+      // 在首帧前应用主题与语言，避免深/浅色与中/英文闪现。
+      (function () {
+        try {
+          var root = document.documentElement;
+          var theme = localStorage.getItem("jdeck.website.theme");
+          if (theme !== "light" && theme !== "dark") theme = "dark";
+          root.classList.toggle("light", theme === "light");
+          root.classList.toggle("dark", theme === "dark");
+          var locale = localStorage.getItem("jdeck.website.locale");
+          if (locale !== "zh" && locale !== "en") {
+            locale = (navigator.language || "zh").toLowerCase().indexOf("zh") === 0 ? "zh" : "en";
+          }
+          root.lang = locale === "en" ? "en" : "zh-CN";
+        } catch (error) {
+          /* localStorage 不可用时保持默认深色 + 中文 */
+        }
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <noscript>
+      <div style="max-width: 640px; margin: 120px auto; padding: 0 24px; color: #cbd5e1; font-family: system-ui, sans-serif">
+        <h1 style="color: #f8fafc">JDeck</h1>
+        <p>JDeck 是 Windows / macOS 上的 Java 环境可视化管理工具。本站需要 JavaScript 才能展示交互演示。</p>
+        <p><a style="color: #818cf8" href="https://github.com/ruY9527/JDeck/releases/latest">直接前往 GitHub Releases 下载</a></p>
+      </div>
+    </noscript>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630" role="img" aria-label="JDeck — The Modern Visual Control Deck for Java">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#060913" />
+      <stop offset="0.55" stop-color="#070c1a" />
+      <stop offset="1" stop-color="#0a1024" />
+    </linearGradient>
+    <radialGradient id="glowA" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#6366f1" stop-opacity="0.55" />
+      <stop offset="1" stop-color="#6366f1" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="glowB" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#22d3ee" stop-opacity="0.42" />
+      <stop offset="1" stop-color="#22d3ee" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="glowC" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#f59e0b" stop-opacity="0.35" />
+      <stop offset="1" stop-color="#f59e0b" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="title" x1="0" y1="0" x2="1" y2="0.6">
+      <stop offset="0" stop-color="#ffffff" />
+      <stop offset="0.5" stop-color="#c7d2fe" />
+      <stop offset="1" stop-color="#67e8f9" />
+    </linearGradient>
+    <linearGradient id="deck" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#818cf8" />
+      <stop offset="1" stop-color="#22d3ee" />
+    </linearGradient>
+    <pattern id="dots" width="26" height="26" patternUnits="userSpaceOnUse">
+      <circle cx="1.4" cy="1.4" r="1.4" fill="#94a3b8" fill-opacity="0.18" />
+    </pattern>
+    <clipPath id="card">
+      <rect x="690" y="140" width="430" height="350" rx="22" />
+    </clipPath>
+  </defs>
+
+  <rect width="1200" height="630" fill="url(#bg)" />
+  <rect width="1200" height="630" fill="url(#dots)" />
+  <ellipse cx="300" cy="40" rx="520" ry="300" fill="url(#glowA)" />
+  <ellipse cx="1080" cy="120" rx="380" ry="260" fill="url(#glowB)" />
+  <ellipse cx="880" cy="600" rx="420" ry="240" fill="url(#glowC)" />
+
+  <!-- 品牌标识 -->
+  <g transform="translate(84, 86)">
+    <rect width="56" height="56" rx="14" fill="#0b1024" stroke="rgba(148,163,184,0.32)" />
+    <rect x="13" y="15" width="30" height="7.5" rx="3.75" fill="url(#deck)" />
+    <rect x="16" y="26" width="27" height="7" rx="3.5" fill="url(#deck)" opacity="0.82" />
+    <rect x="19" y="36.5" width="19" height="6" rx="3" fill="#f59e0b" opacity="0.9" />
+  </g>
+  <text x="156" y="127" font-family="ui-sans-serif, system-ui, 'Segoe UI', sans-serif" font-size="34" font-weight="600" fill="#f8fafc" letter-spacing="-0.5">JDeck<tspan fill="#22d3ee">.</tspan></text>
+
+  <!-- 标题 -->
+  <text x="84" y="252" font-family="ui-sans-serif, system-ui, 'Segoe UI', sans-serif" font-size="64" font-weight="700" fill="url(#title)" letter-spacing="-3">The Modern Visual</text>
+  <text x="84" y="330" font-family="ui-sans-serif, system-ui, 'Segoe UI', sans-serif" font-size="64" font-weight="700" fill="url(#title)" letter-spacing="-3">Control Deck for Java.</text>
+  <text x="84" y="380" font-family="ui-monospace, ui-sans-serif, system-ui, 'Segoe UI', sans-serif" font-size="20" fill="#94a3b8">原生 Rust Shim 毫秒热切换 · 项目级隔离 · JDK 下载中心 · 镜像管家</text>
+
+  <!-- 徽章 -->
+  <g font-family="ui-monospace, 'Cascadia Code', Consolas, monospace" font-size="15">
+    <rect x="84" y="418" width="196" height="38" rx="19" fill="#6366f1" fill-opacity="0.14" stroke="#6366f1" stroke-opacity="0.4" />
+    <text x="106" y="443" fill="#c7d2fe">v0.3.0 · Released</text>
+    <rect x="292" y="418" width="210" height="38" rx="19" fill="#ffffff" fill-opacity="0.04" stroke="#ffffff" stroke-opacity="0.12" />
+    <text x="314" y="443" fill="#cbd5e1">Windows &amp; macOS</text>
+    <rect x="514" y="418" width="178" height="38" rx="19" fill="#ffffff" fill-opacity="0.04" stroke="#ffffff" stroke-opacity="0.12" />
+    <text x="536" y="443" fill="#cbd5e1">Rust + Tauri v2</text>
+  </g>
+
+  <!-- 指标 -->
+  <g font-family="ui-monospace, 'Cascadia Code', Consolas, monospace">
+    <text x="84" y="530" font-size="30" font-weight="600" fill="#f8fafc">&lt;1 ms</text>
+    <text x="84" y="558" font-size="14" fill="#64748b">Shim forwarding</text>
+    <text x="250" y="530" font-size="30" font-weight="600" fill="#f8fafc">~6 MB</text>
+    <text x="250" y="558" font-size="14" fill="#64748b">Installer size</text>
+    <text x="400" y="530" font-size="30" font-weight="600" fill="#f8fafc">118+</text>
+    <text x="400" y="558" font-size="14" fill="#64748b">Automated tests</text>
+    <text x="556" y="530" font-size="30" font-weight="600" fill="#f8fafc">MIT</text>
+    <text x="556" y="558" font-size="14" fill="#64748b">Open source</text>
+  </g>
+
+  <!-- 模拟窗口 -->
+  <g>
+    <rect x="690" y="140" width="430" height="350" rx="24" fill="#0a0f1d" fill-opacity="0.92" stroke="#ffffff" stroke-opacity="0.1" />
+    <g clip-path="url(#card)">
+      <rect x="690" y="140" width="430" height="44" fill="#ffffff" fill-opacity="0.04" />
+      <circle cx="716" cy="162" r="5" fill="#f87171" fill-opacity="0.85" />
+      <circle cx="734" cy="162" r="5" fill="#fbbf24" fill-opacity="0.85" />
+      <circle cx="752" cy="162" r="5" fill="#34d399" fill-opacity="0.85" />
+      <text x="776" y="167" font-family="ui-monospace, Consolas, monospace" font-size="12" fill="#64748b">JDeck — Java Environment Manager</text>
+
+      <text x="716" y="216" font-family="ui-monospace, Consolas, monospace" font-size="12" fill="#64748b">Installed</text>
+      <rect x="716" y="228" width="378" height="34" rx="9" fill="#6366f1" fill-opacity="0.16" stroke="#6366f1" stroke-opacity="0.42" />
+      <text x="730" y="250" font-family="ui-monospace, Consolas, monospace" font-size="13" fill="#e2e8f0">Java 21 · Temurin x64</text>
+      <rect x="1010" y="237" width="70" height="17" rx="8.5" fill="#34d399" fill-opacity="0.16" />
+      <text x="1022" y="250" font-family="ui-monospace, Consolas, monospace" font-size="10" fill="#6ee7b7">ACTIVE</text>
+
+      <text x="716" y="290" font-family="ui-monospace, Consolas, monospace" font-size="13" fill="#94a3b8">Java 17 · Corretto x64</text>
+      <text x="716" y="322" font-family="ui-monospace, Consolas, monospace" font-size="13" fill="#94a3b8">Java 8 · Zulu x64</text>
+
+      <line x1="690" y1="350" x2="1120" y2="350" stroke="#ffffff" stroke-opacity="0.07" />
+      <text x="716" y="378" font-family="ui-monospace, Consolas, monospace" font-size="11.5" fill="#34d399">$ java -version</text>
+      <text x="716" y="400" font-family="ui-monospace, Consolas, monospace" font-size="11.5" fill="#cbd5e1">openjdk version "21.0.5" 2026-10-21 LTS</text>
+      <text x="716" y="420" font-family="ui-monospace, Consolas, monospace" font-size="11.5" fill="#cbd5e1">OpenJDK Runtime Environment Temurin-21.0.5</text>
+      <text x="716" y="446" font-family="ui-monospace, Consolas, monospace" font-size="11.5" fill="#34d399">$ where java</text>
+      <text x="716" y="466" font-family="ui-monospace, Consolas, monospace" font-size="11.5" fill="#94a3b8">C:\Users\dev\.jdeck\shims\java.exe</text>
+    </g>
+  </g>
+</svg>

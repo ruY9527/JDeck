@@ -9,6 +9,10 @@
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
     "build": "npm run typecheck && vite build",
     "preview": "vite preview --host 127.0.0.1",
+    "web:dev": "vite --config vite.config.website.ts --host 127.0.0.1 --port 4173",
+    "web:typecheck": "tsc -p tsconfig.website.json --noEmit",
+    "web:build": "npm run web:typecheck && vite build --config vite.config.website.ts",
+    "web:preview": "vite preview --config vite.config.website.ts --host 127.0.0.1",
     "prepare:shim": "node scripts/prepare-shim.mjs",
     "tauri": "tauri"
   },

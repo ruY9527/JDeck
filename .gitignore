@@ -8,6 +8,7 @@ pnpm-debug.log*
 
 # 构建产物
 dist/
+dist-website/
 target/
 out/
 build/

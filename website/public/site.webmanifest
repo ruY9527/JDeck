@@ -1,0 +1,18 @@
+{
+  "name": "JDeck — Java Environment Control Deck",
+  "short_name": "JDeck",
+  "description": "The modern visual control deck for Java environments.",
+  "start_url": "/JDeck/",
+  "scope": "/JDeck/",
+  "display": "standalone",
+  "background_color": "#060913",
+  "theme_color": "#060913",
+  "icons": [
+    {
+      "src": "/JDeck/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

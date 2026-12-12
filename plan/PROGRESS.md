@@ -1493,3 +1493,68 @@ CMD 普通窗口切换根因修复的**代码、门禁、隔离测试、CMD 语�
 - 远程 GitHub Actions 未推送触发，CI 产物未核验；本轮仅静态核对工作流步骤与本地脚本一致。
 - 签名证书与 Apple notarization 未配置；Tauri Updater 签名热更新按 `plan/RELEASE_SIGNING.md` 留待后续版本启用。
 - 未执行 `git tag` / `git push`，也未创建 GitHub Release（按要求交由用户执行）。
+
+## 2026-12-11 · v0.3.0 官网（`website/`）与 GitHub Pages 部署流水线
+
+依据：[WEBSITE_PLAN.md](./WEBSITE_PLAN.md)。目标为「高颜值可交互官网 + 全自动 Pages 部署」，且对桌面端零影响。
+
+### 交付内容
+
+| 文件 | 作用 |
+| --- | --- |
+| `vite.config.website.ts` | 独立构建：`root: 'website'`、`base: WEBSITE_BASE ?? '/JDeck/'`、`outDir: '../dist-website'` |
+| `tsconfig.website.json` | 官网独立类型检查（`noUnusedLocals` / `noUnusedParameters` 全开） |
+| `package.json` | 新增 `web:dev` / `web:typecheck` / `web:build` / `web:preview`，未改动原有脚本 |
+| `.gitignore` | 新增 `/dist-website/` |
+| `website/index.html` | 完整 SEO Meta、Open Graph / Twitter 卡片、JSON-LD `SoftwareApplication`、首帧前置主题与语言脚本、`noscript` 兜底 |
+| `website/public/` | `favicon.svg`（矢量 Logo）、`og-cover.svg`（1200×630）、`404.html`（独立深色回退页）、`site.webmanifest` |
+| `website/src/styles.css` | Tailwind v4 token 层：暗/亮双主题变量、玻璃拟态、聚光灯 `::before/::after`、点阵星云、`prefers-reduced-motion` 全局降级 |
+| `website/src/i18n/zh.ts` + `en.ts` | 219 个 Key，`en.ts` 声明为 `Messages` 类型，缺/多 Key 直接编译失败 |
+| `website/src/i18n/index.ts` | React 无关的 `resolveLocale` / `translate` / `formatMessage`，测试与运行时共用同一实现 |
+| `website/src/lib/github.ts` | Release 拉取（5 秒超时）、资产按 OS/架构/安装类型分类、Star 数、`v0.3.0` 静态兜底 |
+| `website/src/lib/prefs.ts` | 主题与语言的 `localStorage` 持久化（隐私模式下静默失败） |
+| `website/src/components/` | `Navbar` `Hero` `InteractiveDemo` `BentoFeatures` `Architecture` `Comparison` `DownloadSection` `Footer` + 共用 `SectionHeading` |
+| `.github/workflows/pages.yml` | `configure-pages@v5` → `upload-pages-artifact@v3`（`dist-website`）→ `deploy-pages@v4` |
+| `tests/website.test.mjs` | 14 项官网专项测试 |
+
+### 关键实现说明
+
+- **InteractiveDemo 状态机**：`activeJdk` / `project` / `shell` 三态推导「生效 JDK」，命令按类型流式写入（命令行逐字符打字 11 ms/字，输出行 90 ms/行）；进入 `legacy-erp` 命中 `.java-version`、`cloud-api` 命中 `config.json → projects`，离开目录恢复全局；在项目内切换全局 JDK 会给出「项目绑定优先」告警；`sessionRef` 令牌保证切换/卸载时旧动画立即失效，全部计时器可被打断；`prefers-reduced-motion` 下直接写入终态。
+- **自动演示**：四幕脚本（全局 21 → 进入 legacy-erp/8 → 回到全局 → 全局切 25），每幕重置终端，可随时停止。
+- **i18n**：默认按 `navigator.language` 匹配，切换写入 `localStorage`，`document.documentElement.lang` 同步；终端历史在切换语言时按当前状态重放，避免中英混排。
+- **GitHub 数据**：首屏立即用兜底数据渲染，`fetchLatestRelease` / `fetchStars` 均为永不 reject 的 Promise；`ok: false`、超时、HTML 错误页、字段缺失一律回退；`.sig` / `SHA256SUMS` / 源码包不会被当成安装包。
+- **视觉**：默认深空暗黑（`#060913`）叠加点阵与三团星云；卡片为 `rgba(15,23,42,0.55)` + 1px 极细边框 + 鼠标跟随径向聚光灯（`--mx/--my` 由单个 `mousemove` 写入，配合 `isolation` 与 `mask-composite` 描边）；所有动效仅用 transform/opacity。
+
+### 与桌面端解耦（重要）
+
+- 官网源码、构建配置、类型配置、测试与产物目录全部独立；`src/`、`src-tauri/`、`crates/` 未做任何代码改动。
+- **Tailwind v4 会从仓库根自动扫描**，实测会把官网的工具类打进桌面端 CSS：加入官网后桌面端 CSS 由 25.94 kB 增至 46.56 kB。经用户确认后，在 `src/styles.css` 第 2 行增加一行构建期指令 `@source not "../website";`（无运行时语义、不影响任何选择器）。实测加入后桌面端产物哈希与「无官网时」完全一致：`dist/assets/index-Cb4A53MG.css` 25.94 kB（gzip 5.71 kB），`index-Bemt5t0c.js` 373.96 kB（gzip 109.82 kB）。
+- 无关库新增：全程未执行 `npm install`，仅使用仓库已安装的 react 19.3.1 / vite 6.4.6 / tailwindcss 4.3.5 / lucide-react 0.468.0 / typescript 5.9.3。
+
+### 门禁结果（全部退出码 0）
+
+| 命令 | 结果 |
+| --- | --- |
+| `npm run web:typecheck` | 通过 |
+| `npm run web:build` | 1593 modules；JS 326.55 kB（gzip 97.60 kB）、CSS 47.84 kB（gzip 9.54 kB）、`index.html` 4.99 kB |
+| `npm test` | **28/28 通过**（原有 14 + 官网新增 14），0 failed |
+| `npm run typecheck` | 通过（桌面端） |
+| `npm run build` | 1608 modules；JS 373.96 kB（gzip 109.82 kB）、CSS 25.94 kB（gzip 5.71 kB），与官网加入前字节一致 |
+
+### `dist-website/` 产物校验
+
+- 目录内容：`index.html`、`404.html`、`favicon.svg`、`og-cover.svg`、`site.webmanifest`、`assets/{index-*.js, style-*.css}`。
+- `index.html` 中全部绝对引用均为 `/JDeck/` 前缀：`/JDeck/favicon.svg`、`/JDeck/site.webmanifest`、`/JDeck/assets/index-*.js`、`/JDeck/assets/style-*.css`；无未加前缀的根绝对路径。
+- 桌面端 `dist/index.html` 仍为 `/assets/...`，未受影响。
+
+### 交互与响应式实测（Chrome headless + CDP，非人工目测）
+
+- 视口 1440×1000 与 390×844 各全量渲染；`documentElement.scrollWidth === clientWidth`（1440/1440、390/390），**无横向溢出**。
+- 实测点击 Java 17：终端输出 `17.0.13` + `where java` + `JAVA_HOME` + `来源：global_jdk_id`；点击 `legacy-erp`：提示符变为 `C:/Users/dev/workspace/legacy-erp>`，`java -version` 变 `1.8.0_432`，来源 `.java-version`，左栏 `legacy-erp` 高亮、Java 8 标「使用中」、右栏页脚显示「全局 · 21」。
+- 亮/暗主题、中/英切换、移动端导航（语言开关常驻 + 折叠菜单）均截图核对；架构区两张卡片高度实测 `[333, 333]` 一致。
+- 断网/限流路径：`fetchLatestRelease` 失败时页面正常渲染并展示 `v0.3.0` 兜底与「GitHub 不可达或限流」提示，无白屏。
+
+### 未执行 / 需用户完成的事项
+
+- 未执行 `git add` / `git commit` / `git push`；未在 GitHub 上开启 Pages；远程 Actions 未触发，`pages.yml` 仅做 YAML 结构与官方 Action 版本核对。
+- 截图证据保存在 `output/website-shots/`（已被 `.gitignore` 忽略，不入库）。

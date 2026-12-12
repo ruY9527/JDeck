@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="zh-CN" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>404 — 页面不存在 · JDeck</title>
+    <meta name="robots" content="noindex" />
+    <meta name="theme-color" content="#060913" />
+    <link rel="icon" type="image/svg+xml" href="/JDeck/favicon.svg" />
+    <style>
+      :root {
+        color-scheme: dark;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        padding: 32px 20px;
+        background: #060913;
+        color: #cbd5e1;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      body::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        background-image: radial-gradient(circle at 1px 1px, rgba(148, 163, 184, 0.16) 1px, transparent 0);
+        background-size: 22px 22px;
+        -webkit-mask-image: radial-gradient(ellipse 70% 60% at 50% 40%, #000 30%, transparent 78%);
+        mask-image: radial-gradient(ellipse 70% 60% at 50% 40%, #000 30%, transparent 78%);
+        pointer-events: none;
+      }
+      .glow {
+        position: fixed;
+        top: -180px;
+        left: 50%;
+        width: 760px;
+        height: 520px;
+        transform: translateX(-50%);
+        background: radial-gradient(circle, rgba(99, 102, 241, 0.35), transparent 65%);
+        filter: blur(40px);
+        pointer-events: none;
+      }
+      main {
+        position: relative;
+        max-width: 560px;
+        width: 100%;
+        padding: 40px 32px;
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: 24px;
+        background: rgba(15, 23, 42, 0.55);
+        backdrop-filter: blur(20px);
+        text-align: center;
+      }
+      .brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 18px;
+        font-weight: 600;
+        color: #f8fafc;
+        letter-spacing: -0.01em;
+        text-decoration: none;
+      }
+      .brand span {
+        color: #22d3ee;
+      }
+      .code {
+        margin: 26px 0 4px;
+        font-family: ui-monospace, "Cascadia Code", Menlo, Consolas, monospace;
+        font-size: 72px;
+        font-weight: 700;
+        line-height: 1;
+        background: linear-gradient(100deg, #f8fafc, #c7d2fe 45%, #67e8f9);
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+      }
+      h1 {
+        margin: 8px 0 10px;
+        font-size: 20px;
+        color: #f8fafc;
+        font-weight: 600;
+      }
+      p {
+        margin: 0 0 26px;
+        font-size: 14px;
+        line-height: 1.7;
+        color: #94a3b8;
+      }
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        justify-content: center;
+      }
+      a.button {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 11px 18px;
+        border-radius: 12px;
+        font-size: 14px;
+        font-weight: 600;
+        text-decoration: none;
+        transition: transform 0.2s ease, box-shadow 0.2s ease;
+      }
+      a.primary {
+        color: #fff;
+        background: linear-gradient(135deg, #4f46e5, #6366f1 45%, #0ea5e9);
+        box-shadow: 0 14px 34px -16px rgba(79, 70, 229, 0.9);
+      }
+      a.ghost {
+        color: #e2e8f0;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        background: rgba(255, 255, 255, 0.04);
+      }
+      a.button:hover {
+        transform: translateY(-1px);
+      }
+      footer {
+        margin-top: 28px;
+        font-family: ui-monospace, Menlo, Consolas, monospace;
+        font-size: 11px;
+        color: #64748b;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="glow"></div>
+    <main>
+      <a class="brand" href="/JDeck/">JDeck<span>.</span></a>
+      <div class="code">404</div>
+      <h1>这个路径没有对应的 Java 版本</h1>
+      <p>页面可能已经被移动或重命名。回到首页，或者直接去 Releases 下载最新构建。</p>
+      <div class="actions">
+        <a class="button primary" href="/JDeck/">返回首页</a>
+        <a class="button ghost" href="https://github.com/ruY9527/JDeck/releases/latest">下载最新版本</a>
+      </div>
+      <footer>JDeck · The Modern Visual Control Deck for Java</footer>
+    </main>
+  </body>
+</html>
