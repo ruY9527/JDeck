@@ -72,7 +72,7 @@ export const zh = {
   // ---- Bento features ---------------------------------------------
   "bento.eyebrow": "核心能力",
   "bento.title": "围绕「多版本 Java」的一整套工具",
-  "bento.subtitle": "从 Shim 转发到镜像管家，每张卡片都对应桌面端里已经跑起来的功能，而不是宣传页上的概念。",
+  "bento.subtitle": "从 Shim 热切换到镜像管家，从 JVM 进程雷达、Maven 多版本到 Ctrl/Cmd+K 命令面板与脱敏换机快照，每张卡片都对应桌面端里已经跑起来的功能，而不是宣传页上的概念。",
   "bento.card1.title": "原生 Rust Shim 毫秒热切换",
   "bento.card1.desc":
     "jdeck-shim 以原生二进制占据 java 入口，读取配置后直接 exec 目标 JDK。零重启、零系统污染，参数、标准流、退出码与子进程 JAVA_HOME 原样透传。",

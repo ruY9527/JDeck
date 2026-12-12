@@ -73,6 +73,7 @@ fn real_shim_switches_between_two_projects_and_the_global_jdk() {
         config.projects.push(Project {
             path,
             jdk_id: jdk_id.into(),
+            maven_id: None,
         });
     }
     fs::create_dir(home.join("backups")).unwrap();

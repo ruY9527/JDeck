@@ -122,11 +122,14 @@ pub struct Runtime {
     requests: AtomicU64,
     update: Mutex<SingleRequest>,
     updates_running: AtomicU64,
+    maven_install: Mutex<SingleRequest>,
+    maven_installs_running: AtomicU64,
 }
 impl Runtime {
     pub fn active(&self) -> bool {
         self.requests.load(Ordering::Relaxed) > 0
             || self.updates_running.load(Ordering::Relaxed) > 0
+            || self.maven_installs_running.load(Ordering::Relaxed) > 0
             || self
                 .jobs
                 .lock()
@@ -151,6 +154,42 @@ impl Runtime {
             .replace();
         self.updates_running.fetch_add(1, Ordering::Relaxed);
         Ok(cancel)
+    }
+
+    /// Handle of the running Maven installation, so the UI can cancel it.
+    pub fn maven_install_handle(&self) -> Option<Arc<AtomicBool>> {
+        self.maven_install
+            .lock()
+            .ok()
+            .and_then(|guard| guard.current.clone())
+    }
+
+    pub fn begin_maven_install(&self) -> Result<Arc<AtomicBool>, String> {
+        let cancel = self
+            .maven_install
+            .lock()
+            .map_err(|error| error.to_string())?
+            .replace();
+        self.maven_installs_running.fetch_add(1, Ordering::Relaxed);
+        Ok(cancel)
+    }
+}
+
+/// Decrements the running counter when a Maven installation fails or is cancelled.
+pub struct MavenInstallGuard {
+    app: tauri::AppHandle,
+}
+impl MavenInstallGuard {
+    pub fn new(app: tauri::AppHandle) -> Self {
+        Self { app }
+    }
+}
+impl Drop for MavenInstallGuard {
+    fn drop(&mut self) {
+        self.app
+            .state::<Runtime>()
+            .maven_installs_running
+            .fetch_sub(1, Ordering::Relaxed);
     }
 }
 

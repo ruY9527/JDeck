@@ -74,7 +74,7 @@ export const en: Messages = {
   // ---- Bento features ---------------------------------------------
   "bento.eyebrow": "Capabilities",
   "bento.title": "A complete toolkit for multi-version Java",
-  "bento.subtitle": "From shim forwarding to mirror management, every card maps to a feature that already ships — not a concept on a landing page.",
+  "bento.subtitle": "From shim switching and mirror management to the JVM radar, multi-version Maven, Ctrl/Cmd+K palette and sanitized migration snapshots — every card maps to a feature that already ships, not a concept on a landing page.",
   "bento.card1.title": "Native Rust shim, millisecond switching",
   "bento.card1.desc":
     "jdeck-shim owns the java entry point as a native binary, reads your config and execs the target JDK directly. No restarts, no system pollution; arguments, stdio, exit codes and child JAVA_HOME pass through untouched.",

@@ -1,13 +1,13 @@
 import { useEffect, useState } from "react";
-import { FolderOpen, Languages, LoaderCircle, RefreshCw, Save, Sparkles, TerminalSquare } from "lucide-react";
+import { Download, FileJson, FolderOpen, Languages, LoaderCircle, RefreshCw, Save, Sparkles, TerminalSquare, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useI18n, type Language, type MessageKey } from "@/i18n";
 import { api } from "@/lib/ipc";
-import { settingsFromConfig, type Settings as SettingsValue, type UpdateCheckResult } from "@/lib/types";
+import { settingsFromConfig, type Settings as SettingsValue, type SnapshotPreview, type UpdateCheckResult } from "@/lib/types";
 import { useDeck } from "@/stores/deck";
 
 export function Settings() {
-  const { config, busy, saveSettings, chooseDirectory, setupEnvironment } = useDeck();
+  const { config, busy, saveSettings, chooseDirectory, setupEnvironment, acceptConfig, openDownload } = useDeck();
   const { t } = useI18n();
   const [dirty, setDirty] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -15,6 +15,12 @@ export function Settings() {
   const [available, setAvailable] = useState<UpdateCheckResult | null>(null);
   const [checking, setChecking] = useState(false);
   const [updateError, setUpdateError] = useState<string | null>(null);
+  const [snapshotJson, setSnapshotJson] = useState<string | null>(null);
+  const [snapshotPreview, setSnapshotPreview] = useState<SnapshotPreview | null>(null);
+  const [snapshotError, setSnapshotError] = useState<string | null>(null);
+  const [snapshotNotice, setSnapshotNotice] = useState<string | null>(null);
+  const [snapshotBusy, setSnapshotBusy] = useState(false);
+  const [snapshotOptions, setSnapshotOptions] = useState({ applyMirrors: true, applyPreferences: true, activateMatching: true });
   useEffect(() => { if (config && !dirty) setDraft(settingsFromConfig(config)); }, [config, dirty]);
   if (!draft) return <p className="text-muted-foreground">{t("settings.loading")}</p>;
   const update = (patch: Partial<SettingsValue>) => { setDirty(true); setSaved(false); setDraft({ ...draft, ...patch }); };
@@ -39,6 +45,41 @@ export function Settings() {
     } catch (cause) {
       setUpdateError(String(cause));
     }
+  };
+  const exportSnapshot = async () => {
+    setSnapshotBusy(true); setSnapshotError(null); setSnapshotNotice(null);
+    try { setSnapshotJson(JSON.stringify(await api.exportSnapshot(), null, 2)); setSnapshotPreview(null); }
+    catch (cause) { setSnapshotError(String(cause)); }
+    finally { setSnapshotBusy(false); }
+  };
+  const importSnapshot = async (file: File | undefined) => {
+    if (!file) return;
+    setSnapshotBusy(true); setSnapshotError(null); setSnapshotNotice(null);
+    try {
+      const text = await file.text();
+      setSnapshotJson(text);
+      setSnapshotPreview(await api.previewSnapshot(text));
+    } catch (cause) { setSnapshotError(t("snapshot.invalid", { error: String(cause) })); }
+    finally { setSnapshotBusy(false); }
+  };
+  const applySnapshot = async () => {
+    if (!snapshotJson) return;
+    setSnapshotBusy(true); setSnapshotError(null); setSnapshotNotice(null);
+    try {
+      const next = await api.applySnapshot(snapshotJson, snapshotOptions);
+      acceptConfig(next);
+      setSnapshotPreview(await api.previewSnapshot(snapshotJson));
+      const count = Number(snapshotOptions.applyMirrors) + Number(snapshotOptions.applyPreferences) + Number(snapshotOptions.activateMatching);
+      setSnapshotNotice(t("snapshot.applied", { count, skipped: snapshotPreview?.missing_jdks.length ?? 0 }));
+    } catch (cause) { setSnapshotError(String(cause)); }
+    finally { setSnapshotBusy(false); }
+  };
+  const downloadSnapshot = () => {
+    if (!snapshotJson) return;
+    const url = URL.createObjectURL(new Blob([snapshotJson], { type: "application/json" }));
+    const anchor = document.createElement("a");
+    anchor.href = url; anchor.download = "jdeck-snapshot.json"; anchor.click();
+    URL.revokeObjectURL(url);
   };
   const checks: { key: "sync_system_java_home" | "close_to_tray" | "launch_at_login"; title: MessageKey; detail: MessageKey }[] = [
     { key: "sync_system_java_home", title: "settings.desktop.syncJavaHome.title", detail: "settings.desktop.syncJavaHome.detail" },
@@ -99,6 +140,49 @@ export function Settings() {
         {saved && <span role="status" className="text-sm text-emerald-600">{t("settings.saved")}</span>}
       </div>
     </form>
+
+    <section className="panel mt-5 space-y-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="flex items-center gap-2"><FileJson className="size-4 text-primary" />{t("snapshot.title")}</h2>
+          <p className="hint">{t("snapshot.subtitle")}</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" variant="outline" disabled={snapshotBusy} onClick={() => void exportSnapshot()}><Download />{t("snapshot.export")}</Button>
+          <label className="inline-flex h-9 items-center gap-2 rounded-lg border border-border px-3 text-xs hover:bg-muted">
+            <Upload className="size-4" />{t("snapshot.import")}
+            <input type="file" accept="application/json,.json" className="hidden" onChange={(event) => void importSnapshot(event.target.files?.[0])} />
+          </label>
+        </div>
+      </div>
+      {snapshotError && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-xs text-destructive">{snapshotError}</p>}
+      {snapshotNotice && <p role="status" className="rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-3 text-xs text-emerald-700 dark:text-emerald-400">{snapshotNotice}</p>}
+      {snapshotJson && <div className="space-y-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="button" size="sm" variant="outline" onClick={() => void navigator.clipboard.writeText(snapshotJson)}>{t("snapshot.copy")}</Button>
+          <Button type="button" size="sm" variant="outline" onClick={downloadSnapshot}>{t("snapshot.download")}</Button>
+        </div>
+        <pre className="max-h-40 overflow-auto rounded-lg bg-muted p-3 text-[10px] leading-5">{snapshotJson}</pre>
+        {snapshotPreview ? <>
+          <div className="space-y-1">
+            {snapshotPreview.items.map((item) => <div key={`${item.kind}:${item.key}`} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-xs">
+              <span className="text-foreground">{item.label} <span className="text-muted-foreground">{item.detail}</span></span>
+              <span className="badge">{t(`snapshot.${item.status}` as MessageKey)}</span>
+            </div>)}
+          </div>
+          {!!snapshotPreview.missing_jdks.length && <div className="flex flex-wrap items-center gap-3 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-xs">
+            <span>{t("snapshot.missingHint", { count: snapshotPreview.missing_jdks.length })}</span>
+            <Button type="button" size="sm" variant="outline" onClick={() => openDownload(snapshotPreview.download_majors[0] ?? 21)}>{t("snapshot.goDownload")}</Button>
+          </div>}
+          <div className="flex flex-wrap gap-4 text-xs">
+            <label className="flex items-center gap-2"><input type="checkbox" checked={snapshotOptions.applyMirrors} onChange={(e) => setSnapshotOptions({ ...snapshotOptions, applyMirrors: e.target.checked })} />{t("snapshot.applyMirrors")}</label>
+            <label className="flex items-center gap-2"><input type="checkbox" checked={snapshotOptions.applyPreferences} onChange={(e) => setSnapshotOptions({ ...snapshotOptions, applyPreferences: e.target.checked })} />{t("snapshot.applyPreferences")}</label>
+            <label className="flex items-center gap-2"><input type="checkbox" checked={snapshotOptions.activateMatching} onChange={(e) => setSnapshotOptions({ ...snapshotOptions, activateMatching: e.target.checked })} />{t("snapshot.activateMatching")}</label>
+          </div>
+          <Button type="button" disabled={snapshotBusy} onClick={() => void applySnapshot()}>{t("snapshot.apply")}</Button>
+        </> : <p className="hint">{t("snapshot.noPreview")}</p>}
+      </div>}
+    </section>
 
     <section className="panel mt-5 space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">

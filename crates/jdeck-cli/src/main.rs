@@ -1,7 +1,7 @@
 use jdeck_core::{
     config::ConfigStore,
     doctor::{self, Status},
-    projects,
+    maven, projects,
     selection::{self, SelectionSource},
     shims,
 };
@@ -17,6 +17,7 @@ Usage:
   jdeck-cli use <id|major>
   jdeck-cli local <id|major> [--file]
   jdeck-cli projects
+  jdeck-cli maven ls | maven current | maven use <id|version>
   jdeck-cli doctor
 
 Commands:
@@ -26,6 +27,9 @@ Commands:
   local <id|major>      Bind the current directory to a JDK
   local ... --file      Also create a managed .java-version file
   projects              List project bindings
+  maven ls              List installed Maven versions
+  maven current         Show the Maven selected for the current directory
+  maven use <id|ver>    Activate an installed Maven globally
   doctor                Run read-only diagnostics
 
 Selection priority: JDECK_JAVA_VERSION > local version file > project > global.";
@@ -111,6 +115,32 @@ fn current(config: &jdeck_core::model::Config) -> Result<(), CliError> {
         println!("source_path={}", path.display());
     }
     println!("jdk_home={}", selected.jdk.path.display());
+    Ok(())
+}
+
+fn maven_current(config: &jdeck_core::model::Config) -> Result<(), CliError> {
+    let selected = selection::resolve_maven(
+        config,
+        &env::current_dir()?,
+        env::var_os("JDECK_MAVEN_VERSION").as_deref(),
+    )?;
+    let source = if env::var_os("JDECK_MAVEN_VERSION").is_some() {
+        "env"
+    } else {
+        let cwd = env::current_dir()?.canonicalize()?;
+        if config.projects.iter().any(|project| {
+            project.maven_id.as_deref() == Some(selected.id.as_str())
+                && selection::contains_path(&project.path, &cwd)
+        }) {
+            "project"
+        } else {
+            "global"
+        }
+    };
+    println!("id={}", selected.id);
+    println!("version={}", selected.version);
+    println!("source={source}");
+    println!("maven_home={}", selected.path.display());
     Ok(())
 }
 
@@ -236,6 +266,68 @@ fn run() -> Result<(), CliError> {
                     project.binding.path.display(),
                     project.binding.jdk_id
                 );
+            }
+        }
+        "maven" => {
+            let (subcommand, rest) = arguments
+                .split_first()
+                .map(|(first, rest)| (first.as_str(), rest))
+                .ok_or_else(|| CliError::usage("Usage: jdeck-cli maven <ls|current|use>"))?;
+            let store = ConfigStore::user_default()?;
+            match subcommand {
+                "ls" | "list" => {
+                    no_arguments(rest, "jdeck-cli maven ls")?;
+                    let config = store.load()?;
+                    let effective = selection::resolve_maven(
+                        &config,
+                        &env::current_dir()?,
+                        env::var_os("JDECK_MAVEN_VERSION").as_deref(),
+                    )
+                    .ok()
+                    .map(|selected| selected.id.clone());
+                    for install in &config.mavens {
+                        let effective_marker = if effective.as_deref() == Some(install.id.as_str())
+                        {
+                            "*"
+                        } else {
+                            "-"
+                        };
+                        let global_marker =
+                            if config.active_maven_id.as_deref() == Some(&install.id) {
+                                "*"
+                            } else {
+                                "-"
+                            };
+                        println!(
+                            "{}\t{}\t{}\teffective={}\tglobal={}",
+                            install.id,
+                            install.version,
+                            install.path.display(),
+                            effective_marker,
+                            global_marker
+                        );
+                    }
+                }
+                "current" => {
+                    no_arguments(rest, "jdeck-cli maven current")?;
+                    maven_current(&store.load()?)?;
+                }
+                "use" => {
+                    if rest.len() != 1 {
+                        return Err(CliError::usage("Usage: jdeck-cli maven use <id|version>"));
+                    }
+                    let config = store.load()?;
+                    let install = selection::select_maven(&config, &rest[0])?.clone();
+                    let updated = maven::activate_maven(&store, &install.id)?;
+                    println!("selected={}", install.id);
+                    println!("version={}", install.version);
+                    println!("active={}", updated.active_maven_id.unwrap_or_default());
+                }
+                other => {
+                    return Err(CliError::usage(format!(
+                        "Unknown maven command '{other}'. Use ls, current or use."
+                    )));
+                }
             }
         }
         "doctor" => {

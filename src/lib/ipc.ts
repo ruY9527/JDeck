@@ -1,6 +1,6 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { t } from "@/i18n";
-import type { Config, ScanReport, Settings, CatalogQuery, Package, DownloadProgress, DoctorReport, TerminalStatus, ProjectInspection, ProjectListItem, MavenStatus, MavenBackup, MirrorPreset, GradleStatus, UpdateCheckResult } from "./types";
+import type { Config, ScanReport, Settings, CatalogQuery, Package, DownloadProgress, DoctorReport, TerminalStatus, ProjectInspection, ProjectListItem, MavenStatus, MavenBackup, MirrorPreset, GradleStatus, UpdateCheckResult, JvmProcess, MavenInstall, MavenCatalogEntry, SnapshotPreview } from "./types";
 
 async function call<T>(command: string, args?: Record<string, unknown>): Promise<T> {
   if (!isTauri()) throw new Error(t("ipc.desktopOnly"));
@@ -14,6 +14,15 @@ export const api = {
   bindProject: (path: string, jdkId: string, writeVersionFile: boolean) => call<Config>("bind_project", { path, jdkId, writeVersionFile }),
   unbindProject: (path: string, removeVersionFile: boolean) => call<Config>("unbind_project", { path, removeVersionFile }),
   openProjectDirectory: (path: string) => call<void>("open_project_directory", { path }),
+  listMavens: () => call<MavenInstall[]>("list_mavens"),
+  activeMaven: () => call<MavenInstall | null>("active_maven"),
+  mavenCatalog: () => call<MavenCatalogEntry[]>("maven_catalog"),
+  importMaven: (path: string) => call<Config>("import_maven", { path }),
+  installMaven: (version: string, useMirror: boolean) => call<Config>("install_maven", { version, useMirror }),
+  cancelMavenInstall: () => call<void>("cancel_maven_install"),
+  activateMaven: (id: string) => call<Config>("activate_maven", { id }),
+  removeMaven: (id: string) => call<Config>("remove_maven", { id }),
+  openMavenDirectory: (id: string) => call<void>("open_maven_directory", { id }),
   mavenStatus: () => call<MavenStatus>("maven_status"),
   updateMavenSettings: (preset: MirrorPreset | null, localRepository: string | null) => call<MavenStatus>("update_maven_settings", { preset, localRepository }),
   listMavenBackups: () => call<MavenBackup[]>("list_maven_backups"),
@@ -24,6 +33,10 @@ export const api = {
   checkForUpdates: () => call<UpdateCheckResult>("check_for_updates"),
   cancelUpdateCheck: () => call<void>("cancel_update_check"),
   openExternalUrl: (url: string) => call<void>("open_external_url", { url }),
+  listJvmProcesses: () => call<JvmProcess[]>("list_jvm_processes"),
+  terminateJvmProcess: (pid: number, force = false) => call<void>("terminate_jvm_process", { pid, force }),
+  captureThreadDump: (pid: number) => call<string>("capture_thread_dump", { pid }),
+  saveThreadDump: (pid: number, contents: string) => call<string>("save_thread_dump", { pid, contents }),
   terminalStatus: () => call<TerminalStatus>("terminal_status"),
   installCmdAutorun: (replaceOther = false) => call<TerminalStatus>("install_cmd_autorun", { replaceOther }),
   removeCmdAutorun: () => call<TerminalStatus>("remove_cmd_autorun"),
@@ -44,6 +57,9 @@ export const api = {
   downloadJobs: () => call<DownloadProgress[]>("download_jobs"),
   startDownload: (packageId: string) => call<DownloadProgress>("start_download", { packageId }),
   cancelDownload: (jobId: string) => call<void>("cancel_download", { jobId }),
+  exportSnapshot: () => call<Record<string, unknown>>("export_snapshot"),
+  previewSnapshot: (json: string) => call<SnapshotPreview>("preview_snapshot", { json }),
+  applySnapshot: (json: string, options: { applyMirrors: boolean; applyPreferences: boolean; activateMatching: boolean }) => call<Config>("apply_snapshot", { json, options }),
   doctor: () => call<DoctorReport>("doctor_report"),
   doctorFix: (id: string) => call<Config>("doctor_fix", { id }),
   restoreEnvironment: (backup: string) => call<Config>("restore_environment", { backup }),

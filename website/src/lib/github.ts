@@ -13,7 +13,7 @@ export const REPO_URL = `https://github.com/${REPO}`;
 export const RELEASES_URL = `${REPO_URL}/releases`;
 export const API_RELEASE_URL = `https://api.github.com/repos/${REPO}/releases/latest`;
 export const API_REPO_URL = `https://api.github.com/repos/${REPO}`;
-export const FALLBACK_VERSION = "0.3.0";
+export const FALLBACK_VERSION = "0.4.0";
 export const FALLBACK_RELEASE_URL = `${RELEASES_URL}/tag/v${FALLBACK_VERSION}`;
 
 export type AssetOs = "windows" | "macos";

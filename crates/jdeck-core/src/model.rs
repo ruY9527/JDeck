@@ -22,6 +22,25 @@ pub struct Jdk {
     pub size_bytes: u64,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum MavenSource {
+    Managed,
+    Imported,
+}
+
+/// A locally installed Maven distribution. `path` is never exported in an
+/// environment snapshot; only version and active state are shared.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct MavenInstall {
+    pub id: String,
+    pub name: String,
+    pub version: String,
+    pub path: PathBuf,
+    pub source: MavenSource,
+    pub size_bytes: u64,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq, Eq)]
 pub struct ProxyConfig {
     pub enabled: bool,
@@ -32,6 +51,9 @@ pub struct ProxyConfig {
 pub struct Project {
     pub path: PathBuf,
     pub jdk_id: String,
+    /// Optional project-level Maven binding. Older configs deserialize to `None`.
+    #[serde(default)]
+    pub maven_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
@@ -125,6 +147,14 @@ pub struct Config {
     pub proxy: ProxyConfig,
     #[serde(default)]
     pub jdks: Vec<Jdk>,
+    /// Managed/imported Maven distributions. Deserializes to an empty list for
+    /// every config written by v0.1–v0.3.
+    #[serde(default)]
+    pub mavens: Vec<MavenInstall>,
+    #[serde(default)]
+    pub active_maven_id: Option<String>,
+    #[serde(default)]
+    pub mavens_dir: Option<PathBuf>,
     #[serde(default)]
     pub projects: Vec<Project>,
     #[serde(default)]
@@ -160,6 +190,9 @@ impl Config {
             sync_system_java_home: false,
             proxy: ProxyConfig::default(),
             jdks: vec![],
+            mavens: vec![],
+            active_maven_id: None,
+            mavens_dir: None,
             projects: vec![],
             theme: Theme::System,
             language: Language::System,
@@ -206,10 +239,50 @@ impl Config {
                 "global_jdk_id references an unknown JDK".into(),
             ));
         }
+        let mut maven_ids = HashSet::new();
+        let mut maven_paths = HashSet::new();
+        for maven in &self.mavens {
+            if maven.id.is_empty()
+                || !maven_ids.insert(maven.id.clone())
+                || !maven_paths.insert(platform_path_key(&maven.path))
+            {
+                return Err(Error::Invalid(
+                    "Empty/duplicate Maven ID or duplicate path".into(),
+                ));
+            }
+            if !maven.path.is_absolute() || maven.version.is_empty() {
+                return Err(Error::Invalid(
+                    "Maven requires an absolute path and a version".into(),
+                ));
+            }
+        }
+        if self
+            .active_maven_id
+            .as_ref()
+            .is_some_and(|id| !maven_ids.contains(id))
+        {
+            return Err(Error::Invalid(
+                "active_maven_id references an unknown Maven".into(),
+            ));
+        }
+        if let Some(directory) = &self.mavens_dir {
+            if !directory.is_absolute() {
+                return Err(Error::Invalid("mavens_dir must be an absolute path".into()));
+            }
+        }
         for project in &self.projects {
             if !project.path.is_absolute() || !ids.contains(&project.jdk_id) {
                 return Err(Error::Invalid(
                     "Project binding has an invalid path or JDK ID".into(),
+                ));
+            }
+            if project
+                .maven_id
+                .as_ref()
+                .is_some_and(|id| !maven_ids.contains(id))
+            {
+                return Err(Error::Invalid(
+                    "Project binding references an unknown Maven".into(),
                 ));
             }
         }
@@ -312,5 +385,76 @@ mod tests {
         assert_eq!(Language::System.resolved(None), ResolvedLanguage::ZhCn);
         assert_eq!(Language::EnUs.resolved(Some("zh-CN")).code(), "en-US");
         assert_eq!(Language::ZhCn.resolved(Some("en-US")).code(), "zh-CN");
+    }
+
+    #[test]
+    fn configs_written_before_maven_support_still_parse() {
+        let home = std::env::temp_dir();
+        let legacy = serde_json::json!({
+            "schema_version": 1,
+            "revision": 2,
+            "global_jdk_id": null,
+            "jdks_dir": legacy_folder(),
+            "projects": [{ "path": legacy_folder(), "jdk_id": "missing-for-parse" }],
+            "theme": "system",
+            "close_to_tray": true
+        });
+        // Unknown ID makes validate fail; strip projects to test only serde defaults.
+        let mut legacy = legacy;
+        legacy.as_object_mut().unwrap().remove("projects");
+        let bytes = serde_json::to_vec(&legacy).unwrap();
+        let config = Config::parse(&bytes, &home).unwrap();
+        assert!(config.mavens.is_empty());
+        assert!(config.active_maven_id.is_none());
+        assert!(config.mavens_dir.is_none());
+        assert_eq!(config.schema_version, 1);
+    }
+
+    #[test]
+    fn maven_fields_round_trip_and_references_are_validated() {
+        let home = std::env::temp_dir();
+        let mut config = Config::new(&home);
+        let maven = MavenInstall {
+            id: "maven-3.9.9".into(),
+            name: "Apache Maven 3.9.9".into(),
+            version: "3.9.9".into(),
+            path: home.join("mavens").join("apache-maven-3.9.9"),
+            source: MavenSource::Managed,
+            size_bytes: 9_000_000,
+        };
+        let binding = Project {
+            path: home.join("repo"),
+            jdk_id: "jdk".into(),
+            maven_id: Some(maven.id.clone()),
+        };
+        config.jdks.push(Jdk {
+            id: "jdk".into(),
+            name: "JDK".into(),
+            version: "21".into(),
+            major_version: 21,
+            vendor: "test".into(),
+            arch: "x86_64".into(),
+            path: home.join("jdk"),
+            source: JdkSource::Managed,
+            size_bytes: 0,
+        });
+        config.mavens.push(maven);
+        config.active_maven_id = Some("maven-3.9.9".into());
+        config.mavens_dir = Some(home.join("mavens"));
+        config.projects.push(binding);
+        config.validate().unwrap();
+        let bytes = serde_json::to_vec(&config).unwrap();
+        let restored = Config::parse(&bytes, &home).unwrap();
+        assert_eq!(restored.mavens.len(), 1);
+        assert_eq!(
+            restored.projects[0].maven_id.as_deref(),
+            Some("maven-3.9.9")
+        );
+        let mut broken = restored.clone();
+        broken.active_maven_id = Some("missing".into());
+        assert!(broken.validate().is_err());
+        broken.active_maven_id = None;
+        broken.projects[0].maven_id = Some("missing".into());
+        assert!(broken.validate().is_err());
     }
 }

@@ -307,7 +307,7 @@ fn safe_archive_path(value: &str) -> bool {
             )
         })
 }
-fn extract_archive(archive: &Path, directory: &Path, cancel: &AtomicBool) -> Result<()> {
+pub(crate) fn extract_archive(archive: &Path, directory: &Path, cancel: &AtomicBool) -> Result<()> {
     let executable = crate::desktop::tar_executable();
     let bytes = transport::capture(
         crate::platform::java_command(&executable)

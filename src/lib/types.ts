@@ -10,6 +10,30 @@ export interface Jdk {
   size_bytes: number;
 }
 
+export interface MavenInstall {
+  id: string;
+  name: string;
+  version: string;
+  path: string;
+  source: "managed" | "imported";
+  size_bytes: number;
+}
+export interface MavenCatalogEntry {
+  version: string;
+  archive: string;
+  official_url: string;
+  mirror_url: string;
+  checksum_url: string;
+  mirror_checksum_url: string;
+  sha512: string | null;
+}
+export interface MavenProgress {
+  stage: string;
+  bytes: number;
+  total: number | null;
+  speed: number;
+}
+
 export interface ProjectInspection {
   path: string;
   name: string;
@@ -34,7 +58,10 @@ export interface Config {
   sync_system_java_home: boolean;
   proxy: { enabled: boolean; url: string };
   jdks: Jdk[];
-  projects: { path: string; jdk_id: string }[];
+  projects: { path: string; jdk_id: string; maven_id: string | null }[];
+  mavens: MavenInstall[];
+  active_maven_id: string | null;
+  mavens_dir: string | null;
   theme: "system" | "light" | "dark";
   language: "system" | "zh-CN" | "en-US";
   close_to_tray: boolean;
@@ -44,7 +71,23 @@ export interface Config {
 }
 
 export type Settings = Pick<Config, "jdks_dir" | "sync_system_java_home" | "proxy" | "theme" | "language" | "close_to_tray" | "launch_at_login">;
-export type Page = "installed" | "projects" | "download" | "buildtools" | "doctor" | "settings";
+export type Page = "installed" | "projects" | "download" | "processes" | "buildtools" | "doctor" | "settings";
+
+export interface JvmProcess {
+  pid: number;
+  displayName: string;
+  commandLine: string;
+  executablePath: string;
+  memoryBytes: number;
+  ports: number[];
+  startedAt: string | null;
+  jdkId: string | null;
+  jdkName: string | null;
+  xmx: string | null;
+  xms: string | null;
+  profile: string | null;
+  serverPort: string | null;
+}
 export function settingsFromConfig(config: Config): Settings {
   return { jdks_dir: config.jdks_dir, sync_system_java_home: config.sync_system_java_home, proxy: { ...config.proxy }, theme: config.theme, language: config.language ?? "system", close_to_tray: config.close_to_tray, launch_at_login: config.launch_at_login };
 }
@@ -119,5 +162,11 @@ export interface Package { id: string; distribution: string; java_version: strin
 export type DownloadStage = "metadata" | "downloading" | "verifying" | "extracting" | "installing" | "completed" | "cancelled" | "failed";
 export interface DownloadProgress { job_id: string; package_id: string; sequence: number; stage: DownloadStage; bytes: number; total: number | null; speed: number; error: string | null }
 export function isActiveJob(job: DownloadProgress): boolean { return !["completed", "failed", "cancelled"].includes(job.stage); }
+export interface SnapshotPreview {
+  items: { kind: string; key: string; label: string; status: "ready" | "missing" | "pending"; detail: string }[];
+  missing_jdks: { major_version: number; vendor: string; version: string; arch: string; is_global: boolean }[];
+  missing_mavens: { version: string; is_active: boolean }[];
+  download_majors: number[];
+}
 export interface DoctorCheck { id: string; status: "passed" | "warning" | "error"; title: string; detail: string; can_fix: boolean }
 export interface DoctorReport { score: number; checks: DoctorCheck[]; backups: string[] }

@@ -353,6 +353,7 @@ pub fn bind_project(
         config.projects.push(Project {
             path: path.clone(),
             jdk_id: jdk_id.into(),
+            maven_id: None,
         });
         config.projects.sort_by(|a, b| a.path.cmp(&b.path));
         Ok(())

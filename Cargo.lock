@@ -1529,7 +1529,7 @@ dependencies = [
 
 [[package]]
 name = "jdeck"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "jdeck-core",
  "serde",
@@ -1541,14 +1541,14 @@ dependencies = [
 
 [[package]]
 name = "jdeck-cli"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "jdeck-core",
 ]
 
 [[package]]
 name = "jdeck-core"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "dirs 6.0.0",
  "fs2",
@@ -1565,7 +1565,7 @@ dependencies = [
 
 [[package]]
 name = "jdeck-shim"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "jdeck-core",
  "serde_json",

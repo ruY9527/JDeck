@@ -2,7 +2,7 @@
 #[cfg(target_os = "windows")]
 use crate::model::platform_path_key;
 use crate::{
-    model::{Config, Jdk},
+    model::{Config, Jdk, MavenInstall},
     Error, Result,
 };
 use serde::Deserialize;
@@ -16,6 +16,14 @@ use std::{
 pub const JAVA_TOOLS: [&str; 13] = [
     "java", "javac", "jar", "javadoc", "javap", "jshell", "jps", "jstack", "jmap", "jstat",
     "keytool", "jlink", "jpackage",
+];
+
+/// Tools deployed by the JDeck shim. `mvn` is appended so an existing
+/// deployment (whose manifest lists only JAVA_TOOLS) can be recognised and
+/// upgraded in place without touching unknown files.
+pub const SHIM_TOOLS: [&str; 14] = [
+    "java", "javac", "jar", "javadoc", "javap", "jshell", "jps", "jstack", "jmap", "jstat",
+    "keytool", "jlink", "jpackage", "mvn",
 ];
 
 #[cfg(target_os = "windows")]
@@ -133,6 +141,52 @@ pub fn resolve<'a>(
     selected(config, global, SelectionSource::Global)
 }
 
+/// Resolve a Maven distribution with the documented precedence:
+/// `JDECK_MAVEN_VERSION` > containing project binding > global active Maven.
+pub fn resolve_maven<'a>(
+    config: &'a Config,
+    cwd: &Path,
+    environment: Option<&OsStr>,
+) -> Result<&'a MavenInstall> {
+    if let Some(value) = environment {
+        let selector = value
+            .to_str()
+            .ok_or_else(|| Error::Invalid("JDECK_MAVEN_VERSION is not valid Unicode".into()))?;
+        return select_maven(config, selector);
+    }
+    let cwd = cwd.canonicalize()?;
+    if let Some(project) = config
+        .projects
+        .iter()
+        .filter(|project| contains_path(&project.path, &cwd))
+        .max_by_key(|project| project.path.components().count())
+    {
+        if let Some(id) = project.maven_id.as_deref() {
+            return select_maven(config, id);
+        }
+    }
+    let active = config.active_maven_id.as_deref().ok_or_else(|| {
+        Error::Invalid("No active Maven selected; select a Maven in JDeck first".into())
+    })?;
+    select_maven(config, active)
+}
+
+fn maven_matches(maven: &MavenInstall, selector: &str) -> bool {
+    maven.id == selector || maven.version == selector
+}
+
+pub fn select_maven<'a>(config: &'a Config, selector: &str) -> Result<&'a MavenInstall> {
+    let selector = selector.trim();
+    if selector.is_empty() {
+        return Err(Error::Invalid("Maven selector is empty".into()));
+    }
+    config
+        .mavens
+        .iter()
+        .find(|maven| maven_matches(maven, selector))
+        .ok_or_else(|| Error::Invalid(format!("No installed Maven matches '{selector}'")))
+}
+
 pub fn select_jdk<'a>(config: &'a Config, selector: &str) -> Result<&'a Jdk> {
     selected(config, selector, SelectionSource::Global).map(|selection| selection.jdk)
 }
@@ -219,13 +273,13 @@ pub fn tool_from_argv0(argv0: &OsStr) -> Result<&'static str> {
         .file_stem()
         .and_then(OsStr::to_str)
         .ok_or_else(|| Error::Invalid("Cannot determine Java tool name".into()))?;
-    JAVA_TOOLS
+    SHIM_TOOLS
         .iter()
         .copied()
         .find(|tool| name.eq_ignore_ascii_case(tool))
         .ok_or_else(|| {
             Error::Invalid(format!(
-                "Invoke JDeck through a deployed Java tool, not '{name}'"
+                "Invoke JDeck through a deployed JDeck tool, not '{name}'"
             ))
         })
 }
@@ -258,7 +312,7 @@ pub fn config_home(executable: &Path) -> Result<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::{JdkSource, Project};
+    use crate::model::{JdkSource, MavenInstall, MavenSource, Project};
 
     fn setup() -> (tempfile::TempDir, Config, PathBuf) {
         let temp = tempfile::tempdir().unwrap();
@@ -294,6 +348,7 @@ mod tests {
         config.projects.push(Project {
             path: temp.path().join("repo"),
             jdk_id: "jdk17".into(),
+            maven_id: None,
         });
         assert_eq!(resolve(&config, &cwd, None).unwrap().jdk.id, "jdk17");
         fs::write(temp.path().join("repo/.java-version"), "21\n").unwrap();
@@ -318,10 +373,12 @@ mod tests {
             Project {
                 path: temp.path().into(),
                 jdk_id: "jdk8".into(),
+                maven_id: None,
             },
             Project {
                 path: temp.path().join("repo"),
                 jdk_id: "jdk21".into(),
+                maven_id: None,
             },
         ];
         assert_eq!(resolve(&config, &cwd, None).unwrap().jdk.id, "jdk21");
@@ -383,5 +440,46 @@ mod tests {
         );
         assert_eq!(tool_from_argv0(OsStr::new("JAVAC.exe")).unwrap(), "javac");
         assert!(tool_from_argv0(OsStr::new("powershell.exe")).is_err());
+    }
+
+    fn maven(id: &str, version: &str, root: &Path) -> MavenInstall {
+        MavenInstall {
+            id: id.into(),
+            name: format!("Apache Maven {version}"),
+            version: version.into(),
+            path: root.join(id),
+            source: MavenSource::Managed,
+            size_bytes: 0,
+        }
+    }
+
+    #[test]
+    fn maven_precedence_is_environment_then_project_then_global() {
+        let (temp, mut config, cwd) = setup();
+        config.mavens = vec![
+            maven("maven-3.6.3", "3.6.3", temp.path()),
+            maven("maven-3.9.9", "3.9.9", temp.path()),
+        ];
+        config.active_maven_id = Some("maven-3.6.3".into());
+        assert_eq!(resolve_maven(&config, &cwd, None).unwrap().version, "3.6.3");
+        config.projects.push(Project {
+            path: temp.path().join("repo"),
+            jdk_id: "jdk8".into(),
+            maven_id: Some("maven-3.9.9".into()),
+        });
+        assert_eq!(resolve_maven(&config, &cwd, None).unwrap().version, "3.9.9");
+        assert_eq!(
+            resolve_maven(&config, &cwd, Some(OsStr::new("3.6.3")))
+                .unwrap()
+                .version,
+            "3.6.3"
+        );
+        assert_eq!(
+            resolve_maven(&config, &cwd, Some(OsStr::new("maven-3.9.9")))
+                .unwrap()
+                .version,
+            "3.9.9"
+        );
+        assert!(resolve_maven(&config, &cwd, Some(OsStr::new("4.0.0"))).is_err());
     }
 }

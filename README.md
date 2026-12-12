@@ -4,12 +4,16 @@
 
 The modern visual control deck for your Java environments.
 
-JDeck 是基于 Tauri v2、Rust 与 React 的 Windows / macOS Java 环境管理工具：把「本机有哪些 JDK、当前用哪一个、哪些项目该用哪一个」这三件事变成可视、可回滚、可脚本化的操作。唯一设计依据为[项目规划](plan/JDeck_Plan.md)与 [`v0.3.0` 迭代设计](plan/V0_3_PLAN.md)，逐阶段真实验证结果见[实施进度](plan/PROGRESS.md)，版本演进见 [CHANGELOG](CHANGELOG.md)。
+JDeck 是基于 Tauri v2、Rust 与 React 的 Windows / macOS Java 环境管理工具：把「本机有哪些 JDK、当前用哪一个、哪些项目该用哪一个」这三件事变成可视、可回滚、可脚本化的操作。唯一设计依据为[项目规划](plan/JDeck_Plan.md)与 [`v0.4.0` 迭代设计](plan/V0_4_PLAN.md)，逐阶段真实验证结果见[实施进度](plan/PROGRESS.md)，版本演进见 [CHANGELOG](CHANGELOG.md)。
 
-当前版本 `0.3.0`：在 `v0.2.0`（Projects 项目绑定、CMD / PowerShell 双终端接入、Maven 管家、伴生 CLI、Windows 全套交付包）基础上，新增**中英双语界面与原生托盘**、**Gradle 镜像源管家**与**应用内版本更新检查**。
+当前版本 `0.4.0`：在 `v0.3.0`（双语界面与托盘、Gradle 镜像管家、应用内更新检查）基础上，新增**运行中 JVM 进程雷达**、**Maven 多版本管理与热切换**、**全局命令面板**与**脱敏环境快照换机**。
 
 ## 能力
 
+- **JVM 进程雷达**：跨平台列出运行中的 Java 进程、监听端口、内存与 `-Xmx` / Spring profile，反推实际使用的 JDK；二次校验后才允许终止，并可调用目标 JDK 的 `jstack` / `jcmd` 抓取线程快照。
+- **Maven 多版本**：本地导入、精选版本安全安装（SHA-512 + 流式进度 + 取消）、激活切换与项目级绑定；`mvn` Shim 按 `JDECK_MAVEN_VERSION` > 项目绑定 > 全局激活转发，并注入 `M2_HOME` / `MAVEN_HOME` / `JAVA_HOME`。
+- **全局命令面板**：`Ctrl/Cmd+K` 模糊搜索，秒切 JDK / Maven / 镜像、跳转页面、打开项目目录、切换主题语言与运行体检。
+- **脱敏环境快照**：导出仅含版本与偏好的 JSON（无路径、用户名或凭据），换机时预览差异并确认应用。
 - 扫描和导入本机 JDK，识别版本、厂商、架构与 macOS `.jdk/Contents/Home`。
 - 通过原生 Shim 转发 Java 工具，保留参数、二进制标准流、退出码与子进程 `JAVA_HOME`。
 - Installed / Settings、原生托盘与系统主题同步。
@@ -29,7 +33,8 @@ JDeck 是基于 Tauri v2、Rust 与 React 的 Windows / macOS Java 环境管理�
 | 已安装 Installed | 当前 JDK 卡片、启用、验证 Shim、导入 / 删除托管安装 |
 | 项目环境 Projects | Maven / Gradle 推荐版本、项目级绑定、一键对齐 |
 | 下载中心 Download | Foojay 在线筛选、并发限制、进度与取消 |
-| 构建工具 Build tools | Maven / Gradle 镜像、仓库与缓存、备份恢复 |
+| 进程雷达 Processes | JVM 进程、端口与参数、线程快照、受控终止 |
+| 构建工具 Build tools | Maven 多版本、Gradle / Maven 镜像、仓库与缓存、备份恢复 |
 | 环境体检 Doctor | 得分、逐项检查、自动修复与手动指引、环境备份回退 |
 | 设置 Settings | 存储目录、终端与桌面、代理、外观与语言、关于与更新 |
 
@@ -47,6 +52,8 @@ flowchart TD
   Core --> Download[系统 curl / bsdtar + SHA-256]
   Core --> Updater[GitHub Releases + semver]
   Core --> Mirrors[Maven XML / Gradle init.d]
+  Core --> Radar[JVM radar + jstack]
+  Core --> Snapshot[Sanitized snapshot]
   CLI[jdeck CLI] --> Core
 ```
 
@@ -71,7 +78,7 @@ Windows 已有本地构建时，可在项目根目录的普通命令窗口运行
 
 ### 离线门禁
 
-已有依赖时可完全离线验证（`v0.3.0` 的全部产品门禁即此清单）：
+已有依赖时可完全离线验证（`v0.4.0` 的全部产品门禁即此清单）：
 
 ```sh
 cargo fmt --all -- --check
@@ -82,6 +89,8 @@ cargo check -p jdeck-core --no-default-features --offline --locked
 npm run typecheck
 npm test
 npm run build
+npm run web:typecheck
+npm run web:build
 ```
 
 Windows 汇总验证（默认遇到失败停止；`-ContinueOnFailure` 收集全部结果，最终仍返回非零）：
@@ -93,17 +102,19 @@ Windows 汇总验证（默认遇到失败停止；`-ContinueOnFailure` 收集全
 
 ### 测试规模
 
-`v0.3.0` 基线为 **118 项 Rust 测试 + 14 项 Node 测试**，全部通过、0 ignored：
+`v0.4.0` 基线为 **137 项 Rust 测试 + 28 项 Node 测试**，全部通过、0 ignored：
 
 | 分组 | 数量 | 覆盖 |
 | :--- | ---: | :--- |
 | `src-tauri` | 6 | 下载任务注册表、陈旧事件、托盘双语映射 |
 | `jdeck-cli` | 8 | 真实二进制子命令与错误退出码 |
-| `jdeck-core` 单元 | 91 | 配置、选择、Shim、环境事务、下载、Maven、Gradle、Updater、i18n 配置 |
+| `jdeck-core` 单元 | 107 | 配置、选择、Shim、环境事务、下载、Maven 多版本、Gradle、Updater、JVM 雷达、脱敏快照 |
 | `jdeck-core` 集成 | 9 | 真实扫描与配置失败原子性 |
+| JVM 守卫 | 2 | 受控非 Java 子进程拒绝终止、dump 隔离落盘 |
 | Shim 转发 | 3 | 真实子进程 argv / stdio / 退出码 / `JAVA_HOME` |
 | 项目绑定 | 1 | 真实 Shim 多项目切换 |
-| Node | 14 | 启动器架构、进度竞态、i18n 词典一致性 |
+| Maven 热切换 | 1 | 真实 `mvn` Shim 多版本切换与变量注入 |
+| Node | 28 | 启动器架构、进度竞态、桌面 i18n 与官网测试 |
 
 所有会写盘的测试只使用临时目录与隔离注册表键，**不会读写真实的 `~/.gradle`、`~/.m2`、`HKLM` 或用户终端 Profile**。
 

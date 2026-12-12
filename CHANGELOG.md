@@ -6,6 +6,55 @@ JDeck 的全部版本演进。格式参考 [Keep a Changelog](https://keepachang
 
 ---
 
+## [0.4.0] - 2026-12-12
+
+> JVM 进程雷达、Maven 多版本热切换、全局命令面板与脱敏环境快照换机。
+
+### 新增
+
+- **M12 · 运行中 JVM 进程雷达**（`crates/jdeck-core/src/jvm.rs`）
+  - Windows 通过只读系统 CIM 查询 `java.exe` / `javaw.exe`，结合 `netstat -ano -p tcp` 得到监听端口；macOS 使用 `ps` + `lsof`。纯函数解析 `-jar`、主类、`-cp` 跳参、`-Xmx` / `-Xms`、Spring profile 与 `server.port`，并从可执行文件路径反推已安装 JDK。
+  - 新增 IPC `list_jvm_processes` / `terminate_jvm_process` / `capture_thread_dump` / `save_thread_dump`；终止前重新扫描并二次确认 PID 仍属于 Java 进程，线程快照只调用目标 JDK 的 `jstack` / `jcmd`（10 秒超时、16 MiB 上限），仅写入 `<JDECK_HOME>/dumps/`。
+  - 新页面「进程雷达」：搜索、手动刷新、可选 5 秒自动刷新（离开页面即停止）、端口/内存/JDK 徽章、命令行展开复制、Thread Dump 查看/复制/保存、终止二次确认。
+- **M13 · Maven 多版本安装与 Shim 热切换**
+  - `config.json` 新增 `mavens`、`active_maven_id`、`mavens_dir`、`ProjectBinding.maven_id`，全部 `#[serde(default)]`，`schema_version` 仍为 `1`。
+  - `maven.rs` 新增本地导入（`maven-core-*.jar` 精确版本、幂等登记）、精选稳定版目录（3.9.9 / 3.9.8 / 3.8.8 / 3.6.3）、在线安全安装（复用 `transport.rs`、代理、进度、取消、SHA-512 校验、`bsdtar` 路径穿越防护、隔离提交与回滚）、激活切换与边界保护的删除。
+  - `mvn` 加入 Shim 部署清单与 manifest 允许列表，并兼容旧 manifest 平滑升级；优先级 `JDECK_MAVEN_VERSION` > 项目绑定 > 全局激活，注入 `M2_HOME` / `MAVEN_HOME` / 当前 `JAVA_HOME`，透传标准流与退出码。
+  - `jdeck-cli` 新增 `maven ls`、`maven current`、`maven use <id|version>`；构建工具页 Maven Tab 顶部整合版本管理区块。
+- **M14 · 全局命令面板与脱敏快照**
+  - 零新增依赖的 `CommandPalette.tsx`：`Ctrl/Cmd+K` 全局快捷键与侧边栏入口，模糊搜索、方向键/回车/Esc、自动滚动聚焦；覆盖 JDK/Maven 切换、镜像、页面、项目目录、主题语言与体检。
+  - `snapshot.rs`：严格白名单导出（无路径、用户名或代理密码）、差异预览、勾选应用（镜像沿用既有备份事务，偏好沿用 `save_settings`，版本自动激活仅针对已就绪项）与缺失版本下载引导。
+  - Settings 新增「环境快照与换机迁移」卡片（导出/复制/下载、导入预览、勾选应用）。
+  - 官网与文档同步 `v0.4.0`，新增版本兜底与特性文案。
+
+### 变更
+
+- 全项目版本统一为 `0.4.0`；`jdeck-shim` 的 `JAVA_TOOLS` 保持精简，`SHIM_TOOLS` 仅新增 `mvn`。
+- 测试基线从 118 项 Rust + 28 项 Node 增长到 **137 项 Rust + 28 项 Node**；既有测试未修改、未放宽、未 `#[ignore]`。
+
+### 兼容性
+
+- `schema_version` 仍为 `1`；`v0.1.0`–`v0.3.0` 的 `config.json` 缺少 Maven 字段时自动补空，项目绑定的 `maven_id` 补 `null`。
+- 未引入任何新外部 crate 或 npm 包；`cargo check -p jdeck-core --no-default-features --offline --locked` 仍通过。
+
+### 安全
+
+- 终止进程前二次校验 PID 仍为 `java` / `javaw`；隔离集成测试只终止自己创建的非 Java 子进程。
+- 快照导出采用字段白名单，单元测试断言不含本机路径、用户名或代理凭据。
+- Maven 在线安装强制 HTTPS、校验 SHA-512、拒绝路径穿越与目录链接，删除时保护激活/绑定版本；所有测试仅使用临时目录。
+
+### 交付产物（Windows x64）
+
+| 产物 | 路径 |
+| :--- | :--- |
+| 便携 ZIP | `output/portable/JDeck_0.4.0_x86_64-pc-windows-msvc_portable_2b9473e6b997.zip` |
+| NSIS 安装包 | `target/release/bundle/nsis/JDeck_0.4.0_x64-setup.exe` |
+| MSI 安装包 | `target/release/bundle/msi/JDeck_0.4.0_x64_en-US.msi` |
+
+摘要见 `output/v0.4.0-windows-SHA256SUMS.txt`。
+
+---
+
 ## [0.3.0] - 2026-12-10
 
 > 中英双语界面与原生托盘、Gradle 镜像源管家、应用内版本更新检查。
@@ -179,9 +228,10 @@ JDeck 的全部版本演进。格式参考 [Keep a Changelog](https://keepachang
 | :--- | :--- | :--- |
 | `v0.1.0` | `v0.2.0` | 无。`schema_version` 仍为 1，新字段自动补默认值；如需 PowerShell 接入，在新版 Terminal 页面点一次安装。 |
 | `v0.2.0` | `v0.3.0` | 无。`config.json` 可直接复用，`language` 自动补为 `system`；如需 Gradle 镜像，在 Build tools → Gradle 选择一次预设。 |
-| `v0.1.0` | `v0.3.0` | 跨两级升级同样无需迁移；建议升级后运行一次 Doctor 复核环境。 |
+| `v0.3.0` | `v0.4.0` | 无。`config.json` 可直接复用，`mavens` / `active_maven_id` / `mavens_dir` 与项目 `maven_id` 自动补默认值；如需 `mvn` 转发，在设置页重新安装一次 Shim 以部署新的 `mvn` 入口。 |
+| `v0.1.0` – `v0.2.0` | `v0.4.0` | 跨多级升级同样无需迁移；建议升级后运行一次 Doctor 复核环境，并重新安装 Shim 以启用 `mvn`。 |
 
-降级：`v0.3.0` 写出的 `config.json` 仍是 `schema_version: 1`，多余的 `language` 字段会被旧版本忽略，可安全回退。
+降级：`v0.4.0` 写出的 `config.json` 仍是 `schema_version: 1`，新增的 Maven 字段会被旧版本忽略，可安全回退（回退后 `mvn` 转发不可用）。
 
 ## 未发布 / 计划中
 

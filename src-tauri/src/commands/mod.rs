@@ -1,10 +1,14 @@
 use jdeck_core::{
     config::ConfigStore,
     gradle::GradleStatus,
-    maven::{MavenBackup, MavenStatus, MirrorPreset},
+    jvm::JvmProcess,
+    maven::{
+        MavenBackup, MavenCatalogEntry, MavenInstall, MavenProgress, MavenStatus, MirrorPreset,
+    },
     model::Config,
     projects::{ProjectInspection, ProjectListItem},
     scan::{self, ScanReport},
+    snapshot::{ApplyOptions, ApplyResult, Snapshot, SnapshotPreview},
     updater::UpdateCheckResult,
 };
 use tauri::{Emitter, Manager};
@@ -188,6 +192,122 @@ pub async fn restore_maven_backup(
     let store = app.state::<ConfigStore>().inner().clone();
     let profile = profile_home(&app)?;
     blocking(move || jdeck_core::maven::restore_maven_backup(&store, &profile, &id)).await
+}
+
+#[tauri::command]
+pub async fn list_mavens(
+    store: tauri::State<'_, ConfigStore>,
+) -> Result<Vec<MavenInstall>, String> {
+    let store = store.inner().clone();
+    blocking(move || jdeck_core::maven::list_mavens(&store)).await
+}
+
+#[tauri::command]
+pub async fn active_maven(
+    store: tauri::State<'_, ConfigStore>,
+) -> Result<Option<MavenInstall>, String> {
+    let store = store.inner().clone();
+    blocking(move || jdeck_core::maven::active_maven(&store)).await
+}
+
+#[tauri::command]
+pub fn maven_catalog() -> Vec<MavenCatalogEntry> {
+    jdeck_core::maven::maven_catalog()
+}
+
+#[tauri::command]
+pub async fn import_maven(
+    app: tauri::AppHandle,
+    path: std::path::PathBuf,
+) -> Result<Config, String> {
+    let store = app.state::<ConfigStore>().inner().clone();
+    let config = blocking(move || {
+        jdeck_core::maven::import_maven(&store, &path)?;
+        store.load()
+    })
+    .await?;
+    notify(&app, &config);
+    Ok(config)
+}
+
+#[tauri::command]
+pub async fn install_maven(
+    app: tauri::AppHandle,
+    version: String,
+    use_mirror: Option<bool>,
+) -> Result<Config, String> {
+    let store = app.state::<ConfigStore>().inner().clone();
+    let cancel = app.state::<crate::jobs::Runtime>().begin_maven_install()?;
+    let guard = crate::jobs::MavenInstallGuard::new(app.clone());
+    let handle = app.clone();
+    let config = blocking(move || {
+        let _guard = guard;
+        jdeck_core::maven::install_maven(
+            &store,
+            &version,
+            use_mirror.unwrap_or(false),
+            &cancel,
+            |progress: MavenProgress| {
+                let _ = handle.emit("maven-install-progress", progress);
+            },
+        )?;
+        store.load()
+    })
+    .await?;
+    notify(&app, &config);
+    Ok(config)
+}
+
+#[tauri::command]
+pub fn cancel_maven_install(runtime: tauri::State<'_, crate::jobs::Runtime>) -> Result<(), String> {
+    let handle = runtime
+        .maven_install_handle()
+        .ok_or_else(|| "no Maven installation is running".to_string())?;
+    handle.store(true, std::sync::atomic::Ordering::Relaxed);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn activate_maven(app: tauri::AppHandle, id: String) -> Result<Config, String> {
+    let store = app.state::<ConfigStore>().inner().clone();
+    let config = blocking(move || jdeck_core::maven::activate_maven(&store, &id)).await?;
+    notify(&app, &config);
+    Ok(config)
+}
+
+#[tauri::command]
+pub async fn remove_maven(app: tauri::AppHandle, id: String) -> Result<Config, String> {
+    let store = app.state::<ConfigStore>().inner().clone();
+    let config = blocking(move || {
+        jdeck_core::maven::remove_maven(&store, &id)?;
+        store.load()
+    })
+    .await?;
+    notify(&app, &config);
+    Ok(config)
+}
+
+#[tauri::command]
+pub async fn open_maven_directory(app: tauri::AppHandle, id: String) -> Result<(), String> {
+    let config = app
+        .state::<ConfigStore>()
+        .load()
+        .map_err(|error| error.to_string())?;
+    let path = config
+        .mavens
+        .into_iter()
+        .find(|maven| maven.id == id)
+        .ok_or_else(|| "Unknown Maven".to_string())?
+        .path;
+    blocking(move || {
+        if !path.is_dir() {
+            return Err(jdeck_core::Error::Invalid(
+                "Maven directory is missing".into(),
+            ));
+        }
+        jdeck_core::desktop::open_directory(&path)
+    })
+    .await
 }
 
 #[tauri::command]
@@ -527,6 +647,80 @@ pub async fn search_packages(
     })
     .await
 }
+#[tauri::command]
+pub async fn list_jvm_processes(
+    store: tauri::State<'_, ConfigStore>,
+) -> Result<Vec<JvmProcess>, String> {
+    let store = store.inner().clone();
+    blocking(move || jdeck_core::jvm::list_jvm_processes(&store)).await
+}
+
+#[tauri::command]
+pub async fn terminate_jvm_process(pid: u32, force: Option<bool>) -> Result<(), String> {
+    blocking(move || jdeck_core::jvm::terminate_jvm_process(pid, force.unwrap_or(false))).await
+}
+
+#[tauri::command]
+pub async fn capture_thread_dump(
+    store: tauri::State<'_, ConfigStore>,
+    pid: u32,
+) -> Result<String, String> {
+    let store = store.inner().clone();
+    blocking(move || jdeck_core::jvm::capture_thread_dump(&store, pid)).await
+}
+
+#[tauri::command]
+pub async fn save_thread_dump(
+    app: tauri::AppHandle,
+    pid: u32,
+    contents: String,
+) -> Result<String, String> {
+    let store = app.state::<ConfigStore>().inner().clone();
+    blocking(move || {
+        jdeck_core::jvm::save_thread_dump(&store, pid, &contents)
+            .map(|path| path.to_string_lossy().into_owned())
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn export_snapshot(app: tauri::AppHandle) -> Result<Snapshot, String> {
+    let store = app.state::<ConfigStore>().inner().clone();
+    let profile = profile_home(&app)?;
+    blocking(move || jdeck_core::snapshot::export_snapshot(&store, &profile)).await
+}
+
+#[tauri::command]
+pub async fn preview_snapshot(
+    app: tauri::AppHandle,
+    json: String,
+) -> Result<SnapshotPreview, String> {
+    let store = app.state::<ConfigStore>().inner().clone();
+    let profile = profile_home(&app)?;
+    blocking(move || {
+        let snapshot = jdeck_core::snapshot::parse_snapshot(json.as_bytes())?;
+        jdeck_core::snapshot::preview_snapshot(&store, &profile, &snapshot)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn apply_snapshot(
+    app: tauri::AppHandle,
+    json: String,
+    options: ApplyOptions,
+) -> Result<Config, String> {
+    let store = app.state::<ConfigStore>().inner().clone();
+    let profile = profile_home(&app)?;
+    let result: ApplyResult = blocking(move || {
+        let snapshot = jdeck_core::snapshot::parse_snapshot(json.as_bytes())?;
+        jdeck_core::snapshot::apply_snapshot(&store, &profile, &snapshot, &options)
+    })
+    .await?;
+    notify(&app, &result.config);
+    Ok(result.config)
+}
+
 #[tauri::command]
 pub async fn doctor_report(app: tauri::AppHandle) -> Result<jdeck_core::doctor::Report, String> {
     let store = app.state::<ConfigStore>().inner().clone();

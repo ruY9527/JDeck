@@ -2,7 +2,7 @@ use crate::{
     config::ConfigStore,
     environment::{self, EnvironmentReceipt},
     model::Config,
-    selection::JAVA_TOOLS,
+    selection::{JAVA_TOOLS, SHIM_TOOLS},
     Error, Result,
 };
 use fs2::FileExt;
@@ -64,6 +64,15 @@ fn companion_cli(executable: &Path) -> Option<PathBuf> {
 }
 
 fn tools() -> Vec<String> {
+    SHIM_TOOLS
+        .iter()
+        .map(|name| executable_name(name))
+        .collect()
+}
+
+/// Manifests written before Maven support listed only Java tools; accepting
+/// them lets `deploy` perform a seamless in-place upgrade.
+fn legacy_tools() -> Vec<String> {
     JAVA_TOOLS
         .iter()
         .map(|name| executable_name(name))
@@ -78,7 +87,9 @@ fn validate_shim_directory(directory: &Path) -> Result<()> {
     }
     let manifest: Manifest =
         serde_json::from_slice(&fs::read(directory.join(".jdeck-shims.json"))?)?;
-    if manifest.schema_version != 1 || manifest.tools != tools() {
+    if manifest.schema_version != 1
+        || (manifest.tools != tools() && manifest.tools != legacy_tools())
+    {
         return Err(Error::Invalid(
             "Unrecognized shim deployment manifest".into(),
         ));
@@ -144,9 +155,11 @@ pub fn deploy(store: &ConfigStore, executable: &Path) -> Result<Deployment> {
             cli = Some(directory.join(executable_name("jdeck")).canonicalize()?);
         }
         let bytes = fs::read(&executable)?;
-        let all_files = std::iter::once(executable_name("jdeck-shim")).chain(tools());
+        let all_files: Vec<String> = std::iter::once(executable_name("jdeck-shim"))
+            .chain(tools())
+            .collect();
         let shims_match = all_files
-            .into_iter()
+            .iter()
             .all(|name| fs::read(directory.join(name)).is_ok_and(|existing| existing == bytes));
         let cli_matches = match &cli {
             Some(source) => {
@@ -172,7 +185,7 @@ pub fn deploy(store: &ConfigStore, executable: &Path) -> Result<Deployment> {
     if let Some(source) = &cli {
         fs::copy(source, stage.path().join(executable_name("jdeck")))?;
     }
-    for name in JAVA_TOOLS {
+    for name in SHIM_TOOLS {
         let destination = stage.path().join(executable_name(name));
         #[cfg(target_os = "windows")]
         if fs::hard_link(&master, &destination).is_err() {

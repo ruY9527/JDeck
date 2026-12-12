@@ -11,6 +11,8 @@ pub mod environment;
 #[cfg(feature = "manager")]
 pub mod gradle;
 #[cfg(feature = "manager")]
+pub mod jvm;
+#[cfg(feature = "manager")]
 pub mod management;
 #[cfg(feature = "manager")]
 pub mod maven;
@@ -24,6 +26,8 @@ pub mod scan;
 pub mod selection;
 #[cfg(feature = "manager")]
 pub mod shims;
+#[cfg(feature = "manager")]
+pub mod snapshot;
 #[cfg(feature = "manager")]
 pub mod terminal;
 #[cfg(feature = "downloads")]

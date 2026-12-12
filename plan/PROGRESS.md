@@ -1558,3 +1558,79 @@ CMD 普通窗口切换根因修复的**代码、门禁、隔离测试、CMD 语�
 
 - 未执行 `git add` / `git commit` / `git push`；未在 GitHub 上开启 Pages；远程 Actions 未触发，`pages.yml` 仅做 YAML 结构与官方 Action 版本核对。
 - 截图证据保存在 `output/website-shots/`（已被 `.gitignore` 忽略，不入库）。
+
+## 2026-12-12 · v0.4.0 M12 运行中 JVM 进程雷达
+
+本节新增，不改动上文任何历史记录。
+
+### 后端
+- 新增 `crates/jdeck-core/src/jvm.rs`（`manager` feature 门控）：Windows 通过只读系统 CIM 查询 `Win32_Process` 的 java/javaw 进程并解析 `netstat -ano -p tcp` 监听端口；macOS 通过 `ps -axo pid=,rss=,args=` 与 `lsof -F pn` 完成同等工作；其他平台返回空列表。
+- 纯函数 `parse_command_line` / `parse_netstat_ports` / `parse_lsof_ports` / `is_java_executable` 覆盖 `-jar`、主类、`-cp` / `--add-opens` 跳参、`-Xmx` / `-Xms` / Spring profile / `server.port` 与端口输出解析；`ExecutablePath` 反推 JDK 根目录并与已安装 JDK 匹配。
+- `terminate_jvm_process` 在发信号前重新扫描并二次确认 PID 仍是 java/javaw（Windows `taskkill`、macOS `kill -TERM/-KILL`）；`capture_thread_dump` 只调用该 JVM 自己的 `jstack` / `jcmd`，10 秒超时 + 16 MiB 上限；`save_thread_dump` 写入隔离的 `<JDECK_HOME>/dumps/`。
+- 新增 IPC：`list_jvm_processes` / `terminate_jvm_process` / `capture_thread_dump` / `save_thread_dump`。
+- 前端新增 `src/pages/Processes.tsx` 与侧边栏「进程雷达」：搜索过滤、手动刷新、5 秒自动刷新（离开页面自动清除定时器）、端口/内存/JDK/参数徽章、命令行展开与复制、Thread Dump 查看/复制/保存弹窗、终止二次确认弹窗。全部文案补齐中英词典。
+
+### 测试与门禁
+- 新增 5 项 Rust 单元测试（命令行解析 2、端口解析 1、非 Java PID 拒绝终止 1、内存徽标 1）与 2 项隔离集成测试（受控非 Java 子进程不被发信号、dump 仅写临时 home）；原有 118 项与 28 项 Node 测试未放宽、未 ignore。
+- 门禁：fmt / clippy `-D warnings` / `cargo test --workspace --offline --locked --no-fail-fast` / no-default-features check / typecheck / npm test / build 全部退出 0；Rust 合计 125 项通过，Node 28/28 通过。
+
+## 2026-12-12 · v0.4.0 M13 Maven 多版本安装与 Shim 热切换
+
+本节新增，不改动上文任何历史记录。
+
+### 配置与后端
+- `model.rs` 新增 `MavenInstall` / `MavenSource`，`Config` 增加 `mavens`、`active_maven_id`、`mavens_dir`，`Project` 增加 `maven_id`，全部 `#[serde(default)]`，`schema_version` 保持 `1`；`validate()` 覆盖 ID/路径去重、激活引用与项目绑定引用。
+- `maven.rs` 新增 `parse_maven_core_version`、`import_maven`（幂等、精确版本）、`maven_catalog`（3.9.9 / 3.9.8 / 3.8.8 / 3.6.3，官方与镜像地址 + `.sha512` sidecar）、`install_maven`（代理/进度/取消/SHA-512/bsdtar 路径穿越防护/隔离提交与失败回滚）、`activate_maven`、`remove_maven`（保护激活与项目绑定；托管项删除目录，导入项仅删记录）与 `list_mavens` / `active_maven`。
+- 为兼容既有部署，`selection::SHIM_TOOLS` 在 `JAVA_TOOLS` 后追加 `mvn`；`shims.rs` 同时识别旧 manifest 并原地升级，部署清单与允许列表包含 `mvn`。
+- `jdeck-shim` 的 `mvn` 转发按 `JDECK_MAVEN_VERSION` > 项目绑定 `maven_id` > `active_maven_id` 解析，注入 `M2_HOME` / `MAVEN_HOME` 与 `JAVA_HOME`，透传参数、标准流与退出码；`jdeck-cli` 新增 `maven ls` / `maven current` / `maven use`。
+- 新增 IPC：`list_mavens`、`active_maven`、`maven_catalog`、`import_maven`、`install_maven`、`cancel_maven_install`、`activate_maven`、`remove_maven`、`open_maven_directory`；安装进度经 `maven-install-progress` 事件流式推送。
+- 前端 Build tools → Maven 顶部新增「Maven 版本管理」：当前激活、已安装列表、导入/在线安装/启用/打开目录/移除、镜像开关、实时进度与取消；补齐中英词典。
+
+### 测试与门禁
+- 新增 7 项 Rust 单元测试（版本解析、导入幂等、激活/删除保护、目录/catalog 校验、Maven 优先级）与 1 项真实隔离 `mvn` Shim 集成测试（`3.6.3 → 3.9.9 → 3.6.3` 热切换及变量注入）。为兼容新字段，5 处既有测试的 `Project` 字面量仅机械补 `maven_id: None`，断言与 118 项基线未放宽。
+- 门禁：fmt / clippy `-D warnings` / workspace test / no-default-features check / typecheck / npm test / build 全部退出 0；Rust 合计 134 项通过，Node 28/28 通过。
+
+## 2026-12-12 · v0.4.0 M14 命令面板、脱敏快照与发布交付
+
+本节新增，不改动上文任何历史记录。
+
+### 前端与快照
+- 新增零依赖 `CommandPalette.tsx`：全局 `Ctrl/Cmd+K` 与侧边栏入口、子序列模糊搜索、`↑`/`↓`/`Enter`/`Esc`、自动滚动聚焦；覆盖 JDK/Maven 切换、镜像预设、页面跳转、绑定项目目录、重新扫描、主题/语言与体检。
+- 新增 `snapshot.rs`：白名单导出（仅版本/厂商/架构/激活标记、镜像与偏好，绝无路径、用户名、代理凭据）、差异预览（ready/missing/pending）、勾选应用（镜像与偏好复用既有备份事务，仅激活已就绪版本）与快照文件校验；Settings 增加「环境快照与换机迁移」卡片（导出/复制/下载、导入预览、勾选应用、缺失版本下载引导）。
+
+### 版本与文档
+- 全项目版本统一 `0.4.0`（`Cargo.toml`、`Cargo.lock` 四个工作区成员、`package.json`、`package-lock.json`、`tauri.conf.json`、`App.tsx` 徽标、官网兜底与 JSON-LD）。
+- 更新 `README.md`、`README_EN.md`、`CHANGELOG.md` 与本文件；官网特性文案同步，未新增任何 npm 依赖。
+
+### 测试与门禁
+- 新增 4 项快照测试（脱敏断言、差异预览、勾选应用与损坏输入、UTC 时间戳）。Rust 合计 137 项通过，Node 28/28 通过；全部门禁退出码 0。
+
+### v0.4.0 最终门禁与发布交付
+
+| 命令 | 结果 |
+| :--- | :--- |
+| `cargo fmt --all -- --check` | 退出 0 |
+| `cargo clippy --workspace --all-targets --offline --locked -- -D warnings` | 退出 0，零警告 |
+| `cargo test --workspace --offline --locked --no-fail-fast` | **137/137 通过**（src-tauri 6 + CLI 8 + core lib 107 + core integration 9 + JVM 守卫 2 + shim forwarding 3 + 项目绑定 1 + Maven 热切换 1），0 failed，0 ignored |
+| `cargo check -p jdeck-core --no-default-features --offline --locked` | 退出 0 |
+| `npm run typecheck` / `npm test` / `npm run build` | 退出 0；Node 28/28，Vite 1610 modules（JS 410.18 kB / gzip 118.02 kB） |
+| `npm run web:typecheck` / `npm run web:build` | 退出 0；1593 modules（JS 326.74 kB / gzip 97.71 kB） |
+
+| 命令 | 退出码 | 结果 |
+| :--- | --- | :--- |
+| `node scripts/prepare-shim.mjs` | 0 | prepared shim 424,448 字节、CLI 813,056 字节 |
+| `.\scripts\package-portable.ps1 -Build` | 0 | 便携 ZIP 生成，manifest version `0.4.0` |
+| `npm run tauri -- build --bundles nsis,msi -- --offline --locked` | 0 | NSIS 与 MSI 各一，`beforeBuildCommand` 重新 prepare 后打包 |
+| `node scripts/verify-bundle.mjs --target=x86_64-pc-windows-msvc --host` | 0 | packaged Shim / CLI 与 prepared 字节一致；8 个安装器入通用清单 |
+
+| 最终交付产物 | 大小（字节） | SHA-256 |
+| :--- | ---: | :--- |
+| `output/portable/JDeck_0.4.0_x86_64-pc-windows-msvc_portable_2b9473e6b997.zip` | 3,242,146 | `3998e9faeeea19bb22bb1130823466b632b60c043065186a819c390db0a74d3b` |
+| `target/release/bundle/nsis/JDeck_0.4.0_x64-setup.exe` | 2,210,215 | `4cacb482d1d5c19d4278554e19e3c21aad0d26f19c1020824fcc8f0c2e9a008a` |
+| `target/release/bundle/msi/JDeck_0.4.0_x64_en-US.msi` | 3,608,576 | `8ccfc6b65357e55339ebda9e96a63c522d66ddc3b7ab224faa1ef860ff789359` |
+
+摘要清单：`output/v0.4.0-windows-SHA256SUMS.txt`（无 BOM、相对仓库根路径，可在仓库根用 `sha256sum -c` 直接校验三件产物，均返回 OK；verify-bundle 的通用清单仍按既有设计列出 bundle 目录内全部历史安装器）。
+
+打包后两处收尾修正均已纳入上述产物：`MavenCatalogEntry` 新增 `mirror_checksum_url`，镜像下载改用镜像自身的 `.sha512` sidecar 校验；侧边栏命令面板快捷键提示改为 `Ctrl/Cmd K`。修正后重新执行全部门禁（含 fmt / clippy `-D warnings` / 137 项 Rust / no-default check / 28 项 Node / 桌面与官网构建）均退出 0；曾出现的一次 `mirror_url` move-borrow 编译错误已修复，且不再以管道尾命令的退出码掩盖上游失败。随后重新执行 `prepare-shim` → `package-portable.ps1 -Build` → `tauri build --bundles nsis,msi` → `verify-bundle`，后者确认 packaged Shim / CLI 与 prepared 字节一致（424,448 + 813,056）。三件产物的哈希取自这次最终重建。
+
+便携包隔离冒烟：解压到 `output/v040-smoke-final/`，`manifest.json` 为 `version: 0.4.0` / `target: x86_64-pc-windows-msvc`；在隔离 `JDECK_HOME` / `USERPROFILE` 下运行包内 CLI，`--version` 输出 `jdeck-cli 0.4.0`，`maven ls` 退出 0，`--help` 包含三个 maven 子命令。未触碰真实 JVM、真实 `~/.m2` / `~/.gradle` 或 HKLM；未执行 git tag / commit / push。

@@ -4,12 +4,16 @@
 
 The modern visual control deck for your Java environments.
 
-JDeck is a Windows / macOS Java environment manager built with Tauri v2, Rust and React. It turns three questions — which JDKs exist on this machine, which one is active, and which one a given project should use — into visual, reversible and scriptable operations. The authoritative design lives in the [project plan](plan/JDeck_Plan.md) and the [`v0.3.0` iteration design](plan/V0_3_PLAN.md); per-milestone verification is recorded in [PROGRESS](plan/PROGRESS.md) and the release history in [CHANGELOG](CHANGELOG.md).
+JDeck is a Windows / macOS Java environment manager built with Tauri v2, Rust and React. It turns three questions — which JDKs exist on this machine, which one is active, and which one a given project should use — into visual, reversible and scriptable operations. The authoritative design lives in the [project plan](plan/JDeck_Plan.md) and the [`v0.4.0` iteration design](plan/V0_4_PLAN.md); per-milestone verification is recorded in [PROGRESS](plan/PROGRESS.md) and the release history in [CHANGELOG](CHANGELOG.md).
 
-Version `0.3.0` adds a **bilingual interface with a native tray**, a **Gradle mirror manager** and an **in-app update check** on top of `v0.2.0` (project bindings, CMD / PowerShell integration, Maven manager, companion CLI and the full Windows delivery set).
+Version `0.4.0` adds a **running JVM radar**, **multi-version Maven with hot switching**, a **global command palette** and **sanitized environment snapshots for machine migration** on top of `v0.3.0` (bilingual UI and tray, Gradle mirrors, in-app update check).
 
 ## Capabilities
 
+- **JVM radar**: cross-platform list of running Java processes, listening ports, memory and `-Xmx` / Spring profile flags, with JDK attribution; termination is allowed only after a second JVM check, and thread dumps come from the target JDK's own `jstack` / `jcmd`.
+- **Multi-version Maven**: local import, curated online installs (SHA-512, streaming progress, cancellation), activation and per-project binding; the `mvn` shim honours `JDECK_MAVEN_VERSION` > project binding > global activation and injects `M2_HOME` / `MAVEN_HOME` / `JAVA_HOME`.
+- **Global command palette**: `Ctrl/Cmd+K` fuzzy search to switch JDK / Maven / mirrors, navigate pages, open bound projects, toggle theme and language, and run the environment check.
+- **Sanitized snapshots**: export a version-and-preferences-only JSON (no paths, user names or credentials); import it on another machine, preview the diff and confirm what to apply.
 - Scan and import local JDKs with version, vendor, architecture and macOS `.jdk/Contents/Home` detection.
 - Native shims forward Java tools while preserving arguments, binary stdio, exit codes and the child `JAVA_HOME`.
 - Installed / Settings pages, native tray and system theme kept in sync.
@@ -29,7 +33,8 @@ Version `0.3.0` adds a **bilingual interface with a native tray**, a **Gradle mi
 | Installed | Current JDK card, activation, shim verification, import and managed removal |
 | Projects | Maven / Gradle recommendations, per-project bindings, one-click alignment |
 | Download | Foojay catalog, concurrency limits, progress and cancellation |
-| Build tools | Maven / Gradle mirrors, repositories and caches, backup restore |
+| Processes | JVM processes, ports and flags, thread dumps, guarded termination |
+| Build tools | Maven versions, Gradle / Maven mirrors, repositories and caches, backup restore |
 | Doctor | Score, per-check results, automatic fixes, manual guidance, environment rollback |
 | Settings | Storage, terminal and desktop, proxy, appearance and language, about and updates |
 
@@ -47,6 +52,8 @@ flowchart TD
   Core --> Download[System curl / bsdtar + SHA-256]
   Core --> Updater[GitHub Releases + semver]
   Core --> Mirrors[Maven XML / Gradle init.d]
+  Core --> Radar[JVM radar + jstack]
+  Core --> Snapshot[Sanitized snapshot]
   CLI[jdeck CLI] --> Core
 ```
 
@@ -71,7 +78,7 @@ The preparation script compiles the shim and CLI from the local cache only; `bef
 
 ### Offline gates
 
-With dependencies already fetched, everything runs offline (this is the exact `v0.3.0` gate set):
+With dependencies already fetched, everything runs offline (this is the exact `v0.4.0` gate set):
 
 ```sh
 cargo fmt --all -- --check
@@ -82,6 +89,8 @@ cargo check -p jdeck-core --no-default-features --offline --locked
 npm run typecheck
 npm test
 npm run build
+npm run web:typecheck
+npm run web:build
 ```
 
 Windows aggregate verification (stops at the first failure; `-ContinueOnFailure` collects everything and still exits non-zero):
@@ -93,17 +102,19 @@ Windows aggregate verification (stops at the first failure; `-ContinueOnFailure`
 
 ### Test suite
 
-The `v0.3.0` baseline is **118 Rust tests + 14 Node tests**, all passing with 0 ignored:
+The `v0.4.0` baseline is **137 Rust tests + 28 Node tests**, all passing with 0 ignored:
 
 | Group | Count | Coverage |
 | :--- | ---: | :--- |
 | `src-tauri` | 6 | Download job registry, stale events, bilingual tray mapping |
 | `jdeck-cli` | 8 | Real binary subcommands and error exit codes |
-| `jdeck-core` unit | 91 | Config, selection, shims, environment transactions, downloads, Maven, Gradle, updater, i18n config |
+| `jdeck-core` unit | 107 | Config, selection, shims, environment transactions, downloads, multi-version Maven, Gradle, updater, JVM radar, sanitized snapshots |
 | `jdeck-core` integration | 9 | Real scanning and config write atomicity |
+| JVM guard | 2 | Controlled non-Java child is never signalled; dumps stay in a temporary home |
 | Shim forwarding | 3 | Real child argv / stdio / exit codes / `JAVA_HOME` |
 | Project bindings | 1 | Real shim switching across projects |
-| Node | 14 | Launcher architectures, progress races, i18n dictionary parity |
+| Maven hot switch | 1 | Real `mvn` shim switching and variable injection |
+| Node | 28 | Launcher architectures, progress races, desktop i18n and website tests |
 
 Every test that writes to disk uses temporary directories and isolated registry keys — the real `~/.gradle`, `~/.m2`, `HKLM` and user terminal profiles are never touched.
 
