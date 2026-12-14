@@ -609,7 +609,8 @@ mod tests {
         assert!(updated_text(&old_text, new, false).is_err());
         let (after, restore) = updated_text(&format!("$user = 1\n{old_text}"), new, true).unwrap();
         assert!(after.contains("$user = 1"));
-        assert!(after.contains("C:\\new\\.jdeck\\shims"));
+        let expected_shims = new.join("shims");
+        assert!(after.contains(expected_shims.to_str().unwrap()));
         assert!(!after.contains("C:\\old\\.jdeck"));
         assert_eq!(restore, "$user = 1\n");
     }

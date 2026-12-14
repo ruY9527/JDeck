@@ -102,10 +102,11 @@ pub fn parse_command_line(command: &str) -> ParsedCommand {
             parsed.server_port = Some(value.to_string());
         } else if token == "-jar" || token.eq_ignore_ascii_case("--jar") {
             if let Some(jar) = tokens.get(index + 1) {
-                parsed.display_name = Path::new(jar)
-                    .file_name()
-                    .map(|name| name.to_string_lossy().into_owned())
-                    .unwrap_or_else(|| jar.clone());
+                parsed.display_name = jar
+                    .rsplit(['/', '\\'])
+                    .find(|segment| !segment.is_empty())
+                    .unwrap_or(jar.as_str())
+                    .to_owned();
                 index += 2;
                 continue;
             }
@@ -220,11 +221,11 @@ pub fn parse_lsof_ports(output: &str, pid: u32) -> Vec<u16> {
 /// Guard used before any process operation. Accepts only a real java/javaw
 /// executable name; `cmd`, `powershell` and PID-reused processes are rejected.
 pub fn is_java_executable(path: &str) -> bool {
-    let name = Path::new(path)
-        .file_name()
-        .map(|value| value.to_string_lossy().into_owned())
-        .unwrap_or_default();
-    let name = name.to_ascii_lowercase();
+    let name = path
+        .rsplit(['/', '\\'])
+        .next()
+        .unwrap_or_default()
+        .to_ascii_lowercase();
     name == "java" || name == "java.exe" || name == "javaw" || name == "javaw.exe"
 }
 
