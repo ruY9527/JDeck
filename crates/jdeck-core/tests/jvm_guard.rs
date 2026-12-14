@@ -1,7 +1,10 @@
 //! Isolation tests for the JVM radar. They only signal processes created by
 //! this test binary and only write to a temporary JDECK_HOME.
 
-use jdeck_core::{config::ConfigStore, jvm, platform};
+#[cfg(target_os = "windows")]
+use jdeck_core::platform;
+use jdeck_core::{config::ConfigStore, jvm};
+#[cfg(target_os = "windows")]
 use std::path::Path;
 
 #[test]

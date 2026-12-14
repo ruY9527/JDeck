@@ -358,10 +358,10 @@ fn raw_processes() -> Result<Vec<RawProcess>> {
         if !is_java_executable(&executable) {
             continue;
         }
-        if let Some(pid) = pid.trim().parse::<u32>().ok() {
+        if let Ok(pid) = pid.trim().parse::<u32>() {
             result.push(RawProcess {
                 pid,
-                executable: executable.clone(),
+                executable,
                 command_line,
                 memory_bytes: rss.trim().parse::<u64>().unwrap_or(0) * 1024,
                 started_at: None,
