@@ -51,9 +51,9 @@ export function TerminalConnection() {
             <p className="flex items-center gap-2 font-medium"><TriangleAlert className="size-4" />{t("terminal.cmd.conflictTitle")}</p>
             <ul className="mt-1 list-inside list-disc break-all">{conflicts.map((path) => <li key={path}>{path}</li>)}</ul>
           </div>
-          <Button disabled={busy !== null || !config?.global_jdk_id} onClick={() => void run("cmd", () => api.installCmdAutorun(false))}>
+          {!other && <Button disabled={busy !== null || !config?.global_jdk_id} onClick={() => void run("cmd", () => api.installCmdAutorun(false))}>
             <Link2 />{busy === "cmd" ? t("terminal.cmd.installing") : t("terminal.cmd.install")}
-          </Button>
+          </Button>}
         </>}
         {installed && <>
           <p className="flex items-start gap-2 text-sm text-emerald-700 dark:text-emerald-400"><CheckCircle2 className="mt-0.5 size-4 shrink-0" />{t("terminal.cmd.installed")}</p>

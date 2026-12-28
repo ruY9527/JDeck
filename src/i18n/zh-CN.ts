@@ -136,6 +136,8 @@ export const zhCN = {
   "projects.card.missingRecommended": "缺少推荐的 Java {major}，下载后可一键对齐。",
   "projects.card.downloadMajor": "下载 Java {major}",
   "projects.card.jdkAria": "{name} 的绑定 JDK",
+  "projects.card.mavenAria": "{name} 的绑定 Maven",
+  "projects.card.mavenGlobal": "跟随全局 Maven",
   "projects.card.missingBinding": "缺失：{id}",
   "projects.card.align": "对齐推荐",
   "projects.card.unbind": "解除绑定",
@@ -424,6 +426,8 @@ export const zhCN = {
   "snapshot.pending": "待应用",
   "snapshot.missingHint": "缺失 {count} 项，可前往下载中心补装。",
   "snapshot.goDownload": "前往下载中心",
+  "snapshot.missingMavenHint": "缺失 {count} 个 Maven 版本，可前往构建工具页安装。",
+  "snapshot.goBuildTools": "前往构建工具",
   "snapshot.applied": "已应用 {count} 项；跳过 {skipped} 项。",
   "snapshot.invalid": "快照文件无效：{error}",
 } as const;

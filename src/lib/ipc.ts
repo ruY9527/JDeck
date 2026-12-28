@@ -1,6 +1,6 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { t } from "@/i18n";
-import type { Config, ScanReport, Settings, CatalogQuery, Package, DownloadProgress, DoctorReport, TerminalStatus, ProjectInspection, ProjectListItem, MavenStatus, MavenBackup, MirrorPreset, GradleStatus, UpdateCheckResult, JvmProcess, MavenInstall, MavenCatalogEntry, SnapshotPreview } from "./types";
+import type { Config, ScanReport, Settings, CatalogQuery, Package, DownloadProgress, DoctorReport, TerminalStatus, ProjectInspection, ProjectListItem, MavenStatus, MavenBackup, MirrorPreset, GradleStatus, UpdateCheckResult, JvmProcess, MavenInstall, MavenCatalogEntry, SnapshotPreview, SnapshotApplyResult } from "./types";
 
 async function call<T>(command: string, args?: Record<string, unknown>): Promise<T> {
   if (!isTauri()) throw new Error(t("ipc.desktopOnly"));
@@ -12,6 +12,7 @@ export const api = {
   listProjects: () => call<ProjectListItem[]>("list_projects"),
   inspectProject: (path: string) => call<ProjectInspection>("inspect_project", { path }),
   bindProject: (path: string, jdkId: string, writeVersionFile: boolean) => call<Config>("bind_project", { path, jdkId, writeVersionFile }),
+  bindProjectMaven: (path: string, mavenId: string | null) => call<Config>("bind_project_maven", { path, mavenId }),
   unbindProject: (path: string, removeVersionFile: boolean) => call<Config>("unbind_project", { path, removeVersionFile }),
   openProjectDirectory: (path: string) => call<void>("open_project_directory", { path }),
   listMavens: () => call<MavenInstall[]>("list_mavens"),
@@ -59,7 +60,7 @@ export const api = {
   cancelDownload: (jobId: string) => call<void>("cancel_download", { jobId }),
   exportSnapshot: () => call<Record<string, unknown>>("export_snapshot"),
   previewSnapshot: (json: string) => call<SnapshotPreview>("preview_snapshot", { json }),
-  applySnapshot: (json: string, options: { applyMirrors: boolean; applyPreferences: boolean; activateMatching: boolean }) => call<Config>("apply_snapshot", { json, options }),
+  applySnapshot: (json: string, options: { applyMirrors: boolean; applyPreferences: boolean; activateMatching: boolean }) => call<SnapshotApplyResult>("apply_snapshot", { json, options }),
   doctor: () => call<DoctorReport>("doctor_report"),
   doctorFix: (id: string) => call<Config>("doctor_fix", { id }),
   restoreEnvironment: (backup: string) => call<Config>("restore_environment", { backup }),

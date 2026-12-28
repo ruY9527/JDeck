@@ -22,7 +22,7 @@ pub struct ProjectInspection {
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "lowercase")]
+#[serde(rename_all = "snake_case")]
 pub enum ProjectStatus {
     Matched,
     Mismatch,
@@ -192,7 +192,16 @@ pub fn inspect_project(dir: impl AsRef<Path>) -> Result<ProjectInspection> {
     } else {
         None
     };
-    let local_recommendation = if local_path.is_file() {
+    // Same precedence as `selection::resolve`: within one directory the
+    // `.java-version` file wins over `.jdeck.json`.
+    let local_recommendation = if version_path.is_file() {
+        let text = fs::read_to_string(&version_path)?;
+        let selector = first_nonempty_line(&text)
+            .ok_or_else(|| Error::Invalid("Empty .java-version".into()))?;
+        major(selector)
+            .ok()
+            .map(|major| (major, ".java-version".into()))
+    } else if local_path.is_file() {
         let local: LocalConfig = serde_json::from_slice(&fs::read(&local_path)?)?;
         let selector = match (&local.jdk_id, &local.java_version) {
             (Some(value), None) | (None, Some(value)) => value,
@@ -205,13 +214,6 @@ pub fn inspect_project(dir: impl AsRef<Path>) -> Result<ProjectInspection> {
         major(selector)
             .ok()
             .map(|major| (major, ".jdeck.json".into()))
-    } else if version_path.is_file() {
-        let text = fs::read_to_string(&version_path)?;
-        let selector = first_nonempty_line(&text)
-            .ok_or_else(|| Error::Invalid("Empty .java-version".into()))?;
-        major(selector)
-            .ok()
-            .map(|major| (major, ".java-version".into()))
     } else {
         None
     };
@@ -353,7 +355,9 @@ pub fn bind_project(
         config.projects.push(Project {
             path: path.clone(),
             jdk_id: jdk_id.into(),
-            maven_id: None,
+            maven_id: previous
+                .as_ref()
+                .and_then(|project| project.maven_id.clone()),
         });
         config.projects.sort_by(|a, b| a.path.cmp(&b.path));
         Ok(())
@@ -379,6 +383,38 @@ pub fn bind_project(
         }
     }
     store.load()
+}
+
+/// Bind or clear the optional project-level Maven override for an already bound project.
+pub fn bind_project_maven(
+    store: &ConfigStore,
+    path: impl AsRef<Path>,
+    maven_id: Option<&str>,
+) -> Result<Config> {
+    let path = checked_directory(path.as_ref())?;
+    let config = store.load()?;
+    if let Some(id) = maven_id {
+        let maven = config
+            .mavens
+            .iter()
+            .find(|maven| maven.id == id)
+            .ok_or_else(|| Error::Invalid(format!("Unknown Maven ID: {id}")))?;
+        if !maven.path.is_dir() {
+            return Err(Error::Invalid(format!(
+                "Maven directory is missing: {}",
+                maven.path.display()
+            )));
+        }
+    }
+    store.update(|config| {
+        let project = config
+            .projects
+            .iter_mut()
+            .find(|project| same_path(&project.path, &path))
+            .ok_or_else(|| Error::Invalid("Bind a JDK to this project first".into()))?;
+        project.maven_id = maven_id.map(ToOwned::to_owned);
+        Ok(())
+    })
 }
 
 pub fn unbind_project(
@@ -642,5 +678,40 @@ mod tests {
         unbind_project(&store, &project, true).unwrap();
         assert!(!project.join(".java-version").exists());
         assert_eq!(store.home().join("backups").read_dir().unwrap().count(), 1);
+    }
+
+    #[test]
+    fn missing_jdk_status_serializes_in_snake_case_and_rebind_preserves_maven() {
+        assert_eq!(
+            serde_json::to_string(&ProjectStatus::MissingJdk).unwrap(),
+            "\"missing_jdk\""
+        );
+        let (temp, store, _) = fixture();
+        let maven_dir = temp.path().join("maven-3.9.9");
+        fs::create_dir(&maven_dir).unwrap();
+        store
+            .update(|config| {
+                config.mavens.push(crate::model::MavenInstall {
+                    id: "maven-3.9.9".into(),
+                    name: "Apache Maven 3.9.9".into(),
+                    version: "3.9.9".into(),
+                    path: maven_dir.clone(),
+                    source: crate::model::MavenSource::Managed,
+                    size_bytes: 0,
+                });
+                Ok(())
+            })
+            .unwrap();
+        let project = temp.path().join("project");
+        fs::create_dir(&project).unwrap();
+        bind_project(&store, &project, "jdk-11", false).unwrap();
+        let bound = bind_project_maven(&store, &project, Some("maven-3.9.9")).unwrap();
+        assert_eq!(bound.projects[0].maven_id.as_deref(), Some("maven-3.9.9"));
+        // Re-binding the JDK must preserve the existing Maven binding.
+        let rebound = bind_project(&store, &project, "jdk-11", false).unwrap();
+        assert_eq!(rebound.projects[0].maven_id.as_deref(), Some("maven-3.9.9"));
+        // Clearing the Maven binding returns it to global fallback.
+        let cleared = bind_project_maven(&store, &project, None).unwrap();
+        assert_eq!(cleared.projects[0].maven_id, None);
     }
 }

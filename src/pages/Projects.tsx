@@ -71,6 +71,13 @@ export function Projects() {
     catch (reason) { setError(String(reason)); }
     finally { setPending(null); }
   }
+  async function bindMaven(path: string, mavenId: string) {
+    if (disabled) return;
+    setPending(path); setError(null);
+    try { await finish(await api.bindProjectMaven(path, mavenId || null)); }
+    catch (reason) { setError(String(reason)); }
+    finally { setPending(null); }
+  }
   async function unbind(path: string) {
     if (disabled) return;
     setPending(path); setError(null);
@@ -156,6 +163,11 @@ export function Projects() {
             {!item.bound_jdk && <option value={item.binding.jdk_id}>{t("projects.card.missingBinding", { id: item.binding.jdk_id })}</option>}
             {config?.jdks.map((jdk) => <option key={jdk.id} value={jdk.id}>{jdk.version} · {jdk.vendor}</option>)}
           </select>
+          {(!!config?.mavens.length || !!item.binding.maven_id) && <select aria-label={t("projects.card.mavenAria", { name })} className="field min-w-0 sm:w-48" value={item.binding.maven_id ?? ""} disabled={disabled || !item.directory_exists} onChange={(event) => void bindMaven(item.binding.path, event.target.value)}>
+            <option value="">{t("projects.card.mavenGlobal")}</option>
+            {item.binding.maven_id && !config?.mavens.some((maven) => maven.id === item.binding.maven_id) && <option value={item.binding.maven_id}>{t("projects.card.missingBinding", { id: item.binding.maven_id })}</option>}
+            {config?.mavens.map((maven) => <option key={maven.id} value={maven.id}>Maven {maven.version}</option>)}
+          </select>}
           <Button variant="outline" disabled={disabled || !recommendedJdk || item.bound_jdk?.major_version === recommended} onClick={() => recommendedJdk && void bind(item.binding.path, recommendedJdk.id)}><WandSparkles />{t("projects.card.align")}</Button>
           <Button variant="outline" disabled={disabled} onClick={() => void unbind(item.binding.path)}><Unlink />{pending === item.binding.path ? t("projects.card.working") : t("projects.card.unbind")}</Button>
         </div>

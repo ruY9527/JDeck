@@ -20,6 +20,7 @@ export function Processes() {
   const [copied, setCopied] = useState<number | null>(null);
   const [dump, setDump] = useState<DumpView | null>(null);
   const [confirm, setConfirm] = useState<ConfirmView | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   // The timer lives inside this page; unmounting (leaving the page) clears it.
   const refresh = useCallback(async () => {
@@ -74,9 +75,10 @@ export function Processes() {
 
   async function terminate(target: JvmProcess, force: boolean) {
     setConfirm(null);
+    setNotice(null);
     try {
       await api.terminateJvmProcess(target.pid, force);
-      setError(t("processes.terminate.done", { pid: target.pid }));
+      setNotice(t("processes.terminate.done", { pid: target.pid }));
       await refresh();
     } catch (error) { setError(String(error)); }
   }
@@ -104,6 +106,8 @@ export function Processes() {
         <Button variant="outline" disabled={loading} onClick={() => void refresh()}><RefreshCw className={loading ? "animate-spin" : ""} />{t("processes.refresh")}</Button>
       </div>
     </header>
+
+    {notice && <div role="status" className="mb-5 flex items-center justify-between gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/5 px-4 py-3 text-sm text-emerald-700 dark:text-emerald-400"><span>{notice}</span><button aria-label={t("app.error.dismiss")} onClick={() => setNotice(null)}><X className="size-4" /></button></div>}
 
     <section className="panel mb-5">
       <div className="relative">

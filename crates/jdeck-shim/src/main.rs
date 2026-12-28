@@ -59,18 +59,11 @@ fn run_maven(arguments: impl Iterator<Item = OsString>, config: &Config) -> Resu
             script.display()
         )));
     }
-    let mut command = {
-        #[cfg(target_os = "windows")]
-        {
-            // cmd.exe is required to execute a .cmd batch launcher. Rust
-            // quotes each argument when building the native command line.
-            let mut command = Command::new("cmd.exe");
-            command.args(["/D", "/C"]).arg(&script);
-            command
-        }
-        #[cfg(not(target_os = "windows"))]
-        Command::new(&script)
-    };
+    // On Windows the standard library recognises `.cmd` targets and applies
+    // cmd.exe-safe escaping itself. Wrapping the script in an explicit
+    // `cmd.exe /C` would bypass that escaping, so `&`, `|` or `^` inside a
+    // Maven argument (e.g. `-Dq=a&b`) would be executed as shell syntax.
+    let mut command = Command::new(&script);
     command
         .args(arguments)
         .env("M2_HOME", home)

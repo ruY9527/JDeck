@@ -44,7 +44,13 @@ export function Download() {
   const generation = useRef(0);
   useEffect(() => {
     if (downloadMajor !== null) {
-      setVersion(String(downloadMajor));
+      if ([8, 11, 17, 21, 25].includes(downloadMajor)) {
+        setVersion(String(downloadMajor));
+        setSearch("");
+      } else {
+        setVersion("All");
+        setSearch(String(downloadMajor));
+      }
       consumeDownloadMajor();
     }
   }, [downloadMajor, consumeDownloadMajor]);

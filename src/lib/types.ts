@@ -43,7 +43,7 @@ export interface ProjectInspection {
   existing_version_file: string | null;
 }
 export interface ProjectListItem {
-  binding: { path: string; jdk_id: string };
+  binding: { path: string; jdk_id: string; maven_id: string | null };
   inspection: ProjectInspection | null;
   directory_exists: boolean;
   bound_jdk: Jdk | null;
@@ -167,6 +167,11 @@ export interface SnapshotPreview {
   missing_jdks: { major_version: number; vendor: string; version: string; arch: string; is_global: boolean }[];
   missing_mavens: { version: string; is_active: boolean }[];
   download_majors: number[];
+}
+export interface SnapshotApplyResult {
+  applied: string[];
+  skipped: string[];
+  config: Config;
 }
 export interface DoctorCheck { id: string; status: "passed" | "warning" | "error"; title: string; detail: string; can_fix: boolean }
 export interface DoctorReport { score: number; checks: DoctorCheck[]; backups: string[] }

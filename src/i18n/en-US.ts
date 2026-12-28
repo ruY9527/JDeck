@@ -135,6 +135,8 @@ export const enUS = {
   "projects.card.missingRecommended": "Recommended Java {major} is missing; download it to align in one click.",
   "projects.card.downloadMajor": "Download Java {major}",
   "projects.card.jdkAria": "Bound JDK for {name}",
+  "projects.card.mavenAria": "Bound Maven for {name}",
+  "projects.card.mavenGlobal": "Follow global Maven",
   "projects.card.missingBinding": "Missing: {id}",
   "projects.card.align": "Align to recommendation",
   "projects.card.unbind": "Unbind",
@@ -423,6 +425,8 @@ export const enUS = {
   "snapshot.pending": "Pending",
   "snapshot.missingHint": "{count} items missing; install them from the download center.",
   "snapshot.goDownload": "Open download center",
+  "snapshot.missingMavenHint": "{count} Maven versions missing; install them from Build tools.",
+  "snapshot.goBuildTools": "Open Build tools",
   "snapshot.applied": "Applied {count} items; skipped {skipped}.",
   "snapshot.invalid": "Invalid snapshot file: {error}",
 } as const satisfies Messages;

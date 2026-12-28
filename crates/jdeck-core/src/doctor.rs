@@ -59,7 +59,7 @@ pub fn diagnose(store: &ConfigStore, profile: &Path) -> Result<Report> {
     let config = store.load()?;
     let shims = store.home().join("shims");
     let mut checks = vec![];
-    let missing: Vec<_> = crate::selection::JAVA_TOOLS
+    let missing: Vec<_> = crate::selection::SHIM_TOOLS
         .iter()
         .filter(|name| {
             !shims

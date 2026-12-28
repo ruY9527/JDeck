@@ -109,7 +109,6 @@ export function CommandPalette({ open, onOpen, onClose, onNavigate }: Props) {
         run: () => api.openProjectDirectory(binding.path),
       });
     }
-    const isDark = document.documentElement.dataset.theme === "dark";
     result.push(
       {
         id: "action:rescan",
@@ -124,6 +123,7 @@ export function CommandPalette({ open, onOpen, onClose, onNavigate }: Props) {
         group: t("palette.group.action"),
         keywords: "theme dark light",
         run: async () => {
+          const isDark = document.documentElement.dataset.theme === "dark";
           if (config) await saveSettings({ ...settingsFromConfig(config), theme: isDark ? "light" : "dark" });
         },
       },
@@ -162,7 +162,11 @@ export function CommandPalette({ open, onOpen, onClose, onNavigate }: Props) {
     });
   }, [commands, query]);
 
-  useEffect(() => setSelected(0), [query, open]);
+  useEffect(() => {
+    if (open) setQuery("");
+    setSelected(0);
+  }, [open]);
+  useEffect(() => setSelected(0), [query]);
   useEffect(() => {
     if (!open) return;
     listRef.current?.querySelector<HTMLElement>(`[data-index="${selected}"]`)?.scrollIntoView({ block: "nearest" });

@@ -90,11 +90,11 @@ pub struct SnapshotPreview {
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct ApplyOptions {
-    #[serde(default)]
+    #[serde(default, alias = "applyMirrors")]
     pub apply_mirrors: bool,
-    #[serde(default)]
+    #[serde(default, alias = "applyPreferences")]
     pub apply_preferences: bool,
-    #[serde(default)]
+    #[serde(default, alias = "activateMatching")]
     pub activate_matching: bool,
 }
 
@@ -287,7 +287,10 @@ pub fn preview_snapshot(
     let mut download_majors = Vec::new();
 
     for expected in &snapshot.jdks {
-        let key = format!("jdk-{}", expected.major_version);
+        let key = format!(
+            "jdk-{}-{}-{}",
+            expected.major_version, expected.vendor, expected.version
+        );
         let found = config.jdks.iter().any(|jdk| {
             jdk.major_version == expected.major_version
                 && jdk.vendor == expected.vendor
@@ -476,11 +479,23 @@ pub fn apply_snapshot(
                 }
             }
         }
-        store.update(|config| {
-            config.global_jdk_id = global;
-            config.active_maven_id = active_maven;
-            Ok(())
-        })?;
+        if global != config.global_jdk_id {
+            if let Some(id) = global.as_deref() {
+                let activation = crate::shims::activate_for_desktop(store, id, profile)?;
+                if let Some(path) = activation.environment_backup {
+                    store.update(|config| {
+                        config.last_environment_backup = Some(path);
+                        Ok(())
+                    })?;
+                }
+            }
+        }
+        if active_maven != config.active_maven_id {
+            store.update(|config| {
+                config.active_maven_id = active_maven;
+                Ok(())
+            })?;
+        }
     } else {
         skipped.push("selection".into());
     }
@@ -490,14 +505,18 @@ pub fn apply_snapshot(
             .ok_or_else(|| Error::Invalid("Invalid Maven mirror preset".into()))?;
         if maven_preset != MirrorPreset::Custom {
             maven::update_maven_settings(store, profile, Some(maven_preset), None)?;
+            applied.push("maven_mirror".into());
+        } else {
+            skipped.push("maven_mirror".into());
         }
-        applied.push("maven_mirror".into());
         let gradle_preset = parse_preset(&snapshot.mirrors.gradle_preset)
             .ok_or_else(|| Error::Invalid("Invalid Gradle mirror preset".into()))?;
         if gradle_preset != MirrorPreset::Custom {
             gradle::apply_gradle_mirror(store, profile, gradle_preset)?;
+            applied.push("gradle_mirror".into());
+        } else {
+            skipped.push("gradle_mirror".into());
         }
-        applied.push("gradle_mirror".into());
     } else {
         skipped.push("mirrors".into());
     }
@@ -660,6 +679,13 @@ mod tests {
         let mut bytes = serde_json::to_vec(&snapshot).unwrap();
         bytes.extend_from_slice(b"{}");
         assert!(parse_snapshot(&bytes).is_err());
+
+        // Frontend sends camelCase keys; serde aliases must accept them cleanly.
+        let camel: ApplyOptions = serde_json::from_str(
+            r#"{"applyMirrors":true,"applyPreferences":true,"activateMatching":true}"#,
+        )
+        .unwrap();
+        assert!(camel.apply_mirrors && camel.apply_preferences && camel.activate_matching);
     }
 
     #[test]

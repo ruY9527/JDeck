@@ -54,6 +54,7 @@ pub fn run() {
             commands::list_projects,
             commands::inspect_project,
             commands::bind_project,
+            commands::bind_project_maven,
             commands::unbind_project,
             commands::open_project_directory,
             commands::maven_status,

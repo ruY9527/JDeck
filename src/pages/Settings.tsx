@@ -7,7 +7,7 @@ import { settingsFromConfig, type Settings as SettingsValue, type SnapshotPrevie
 import { useDeck } from "@/stores/deck";
 
 export function Settings() {
-  const { config, busy, saveSettings, chooseDirectory, setupEnvironment, acceptConfig, openDownload } = useDeck();
+  const { config, busy, saveSettings, chooseDirectory, setupEnvironment, acceptConfig, openDownload, setPage } = useDeck();
   const { t } = useI18n();
   const [dirty, setDirty] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -66,11 +66,10 @@ export function Settings() {
     if (!snapshotJson) return;
     setSnapshotBusy(true); setSnapshotError(null); setSnapshotNotice(null);
     try {
-      const next = await api.applySnapshot(snapshotJson, snapshotOptions);
-      acceptConfig(next);
+      const result = await api.applySnapshot(snapshotJson, snapshotOptions);
+      acceptConfig(result.config);
       setSnapshotPreview(await api.previewSnapshot(snapshotJson));
-      const count = Number(snapshotOptions.applyMirrors) + Number(snapshotOptions.applyPreferences) + Number(snapshotOptions.activateMatching);
-      setSnapshotNotice(t("snapshot.applied", { count, skipped: snapshotPreview?.missing_jdks.length ?? 0 }));
+      setSnapshotNotice(t("snapshot.applied", { count: result.applied.length, skipped: result.skipped.length }));
     } catch (cause) { setSnapshotError(String(cause)); }
     finally { setSnapshotBusy(false); }
   };
@@ -151,7 +150,7 @@ export function Settings() {
           <Button type="button" variant="outline" disabled={snapshotBusy} onClick={() => void exportSnapshot()}><Download />{t("snapshot.export")}</Button>
           <label className="inline-flex h-9 items-center gap-2 rounded-lg border border-border px-3 text-xs hover:bg-muted">
             <Upload className="size-4" />{t("snapshot.import")}
-            <input type="file" accept="application/json,.json" className="hidden" onChange={(event) => void importSnapshot(event.target.files?.[0])} />
+            <input type="file" accept="application/json,.json" className="hidden" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; void importSnapshot(file); }} />
           </label>
         </div>
       </div>
@@ -174,6 +173,10 @@ export function Settings() {
             <span>{t("snapshot.missingHint", { count: snapshotPreview.missing_jdks.length })}</span>
             <Button type="button" size="sm" variant="outline" onClick={() => openDownload(snapshotPreview.download_majors[0] ?? 21)}>{t("snapshot.goDownload")}</Button>
           </div>}
+          {!!snapshotPreview.missing_mavens.length && <div className="flex flex-wrap items-center gap-3 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-xs">
+            <span>{t("snapshot.missingMavenHint", { count: snapshotPreview.missing_mavens.length })}</span>
+            <Button type="button" size="sm" variant="outline" onClick={() => setPage("buildtools")}>{t("snapshot.goBuildTools")}</Button>
+          </div>}
           <div className="flex flex-wrap gap-4 text-xs">
             <label className="flex items-center gap-2"><input type="checkbox" checked={snapshotOptions.applyMirrors} onChange={(e) => setSnapshotOptions({ ...snapshotOptions, applyMirrors: e.target.checked })} />{t("snapshot.applyMirrors")}</label>
             <label className="flex items-center gap-2"><input type="checkbox" checked={snapshotOptions.applyPreferences} onChange={(e) => setSnapshotOptions({ ...snapshotOptions, applyPreferences: e.target.checked })} />{t("snapshot.applyPreferences")}</label>
@@ -188,7 +191,7 @@ export function Settings() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="flex items-center gap-2"><Sparkles className="size-4 text-primary" />{t("about.title")}</h2>
-          <p className="mt-1 text-sm text-muted-foreground">{t("about.currentVersion", { version: available?.current_version ?? "0.3.0" })}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{t("about.currentVersion", { version: available?.current_version ?? "0.4.0" })}</p>
         </div>
         <Button type="button" variant="outline" disabled={false} onClick={() => void (checking ? cancel() : check())}>
           {checking ? <LoaderCircle className="animate-spin" /> : <RefreshCw />}{checking ? t("about.cancel") : t("about.check")}

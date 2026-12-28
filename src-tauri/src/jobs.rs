@@ -147,6 +147,9 @@ impl Runtime {
 
     /// Register a cancellable update check, superseding any previous one.
     pub fn begin_update_check(&self) -> Result<Arc<AtomicBool>, String> {
+        if self.exiting.load(Ordering::Relaxed) {
+            return Err("JDeck is closing".into());
+        }
         let cancel = self
             .update
             .lock()
@@ -165,6 +168,9 @@ impl Runtime {
     }
 
     pub fn begin_maven_install(&self) -> Result<Arc<AtomicBool>, String> {
+        if self.exiting.load(Ordering::Relaxed) {
+            return Err("JDeck is closing".into());
+        }
         let cancel = self
             .maven_install
             .lock()
@@ -326,6 +332,9 @@ pub fn request_exit(app: &tauri::AppHandle) {
         }
         if let Ok(update) = runtime.update.lock() {
             update.cancel();
+        }
+        if let Ok(maven_install) = runtime.maven_install.lock() {
+            maven_install.cancel();
         }
         for job in jobs.running.values() {
             job.cancel.store(true, Ordering::Relaxed);

@@ -17,7 +17,7 @@ Usage:
   jdeck-cli use <id|major>
   jdeck-cli local <id|major> [--file]
   jdeck-cli projects
-  jdeck-cli maven ls | maven current | maven use <id|version>
+  jdeck-cli maven ls | maven current | maven use <id|version> | maven local <id|version|--clear>
   jdeck-cli doctor
 
 Commands:
@@ -30,6 +30,7 @@ Commands:
   maven ls              List installed Maven versions
   maven current         Show the Maven selected for the current directory
   maven use <id|ver>    Activate an installed Maven globally
+  maven local <id|ver>  Bind the current bound project to a Maven (--clear to inherit global)
   doctor                Run read-only diagnostics
 
 Selection priority: JDECK_JAVA_VERSION > local version file > project > global.";
@@ -128,10 +129,12 @@ fn maven_current(config: &jdeck_core::model::Config) -> Result<(), CliError> {
         "env"
     } else {
         let cwd = env::current_dir()?.canonicalize()?;
-        if config.projects.iter().any(|project| {
-            project.maven_id.as_deref() == Some(selected.id.as_str())
-                && selection::contains_path(&project.path, &cwd)
-        }) {
+        let matched = config
+            .projects
+            .iter()
+            .filter(|project| selection::contains_path(&project.path, &cwd))
+            .max_by_key(|project| project.path.components().count());
+        if matched.and_then(|project| project.maven_id.as_deref()) == Some(selected.id.as_str()) {
             "project"
         } else {
             "global"
@@ -261,18 +264,27 @@ fn run() -> Result<(), CliError> {
             no_arguments(arguments, "jdeck-cli projects")?;
             let store = ConfigStore::user_default()?;
             for project in projects::list_projects(&store)? {
-                println!(
-                    "{}\t{}",
-                    project.binding.path.display(),
-                    project.binding.jdk_id
-                );
+                if let Some(maven_id) = &project.binding.maven_id {
+                    println!(
+                        "{}\t{}\tmaven={}",
+                        project.binding.path.display(),
+                        project.binding.jdk_id,
+                        maven_id
+                    );
+                } else {
+                    println!(
+                        "{}\t{}",
+                        project.binding.path.display(),
+                        project.binding.jdk_id
+                    );
+                }
             }
         }
         "maven" => {
             let (subcommand, rest) = arguments
                 .split_first()
                 .map(|(first, rest)| (first.as_str(), rest))
-                .ok_or_else(|| CliError::usage("Usage: jdeck-cli maven <ls|current|use>"))?;
+                .ok_or_else(|| CliError::usage("Usage: jdeck-cli maven <ls|current|use|local>"))?;
             let store = ConfigStore::user_default()?;
             match subcommand {
                 "ls" | "list" => {
@@ -323,9 +335,28 @@ fn run() -> Result<(), CliError> {
                     println!("version={}", install.version);
                     println!("active={}", updated.active_maven_id.unwrap_or_default());
                 }
+                "local" => {
+                    if rest.len() != 1 {
+                        return Err(CliError::usage(
+                            "Usage: jdeck-cli maven local <id|version|--clear>",
+                        ));
+                    }
+                    let directory = env::current_dir()?;
+                    if rest[0] == "--clear" {
+                        projects::bind_project_maven(&store, &directory, None)?;
+                        println!("project={}", directory.display());
+                        println!("maven=global");
+                    } else {
+                        let config = store.load()?;
+                        let install = selection::select_maven(&config, &rest[0])?.clone();
+                        projects::bind_project_maven(&store, &directory, Some(&install.id))?;
+                        println!("project={}", directory.display());
+                        println!("maven={}", install.id);
+                    }
+                }
                 other => {
                     return Err(CliError::usage(format!(
-                        "Unknown maven command '{other}'. Use ls, current or use."
+                        "Unknown maven command '{other}'. Use ls, current, use or local."
                     )));
                 }
             }

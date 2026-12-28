@@ -447,6 +447,27 @@ fn update_mirror(xml: &str, preset: MirrorPreset) -> Result<String> {
         ));
     }
     if let Some(existing) = mirrors.first() {
+        if existing.self_closing {
+            // `<mirrors/>` has no content range; inserting after it would place the
+            // mirror outside <mirrors>. Expand it while preserving any prefix.
+            let tag = &updated[existing.start..existing.end];
+            let qualified = tag
+                .trim_start_matches('<')
+                .split(|c: char| c.is_whitespace() || c == '/' || c == '>')
+                .next()
+                .unwrap_or("mirrors")
+                .to_string();
+            let open = tag
+                .rfind('/')
+                .map(|slash| tag[..slash].trim_end().to_string())
+                .unwrap_or_else(|| format!("<{qualified}"));
+            return Ok(replace_range(
+                &updated,
+                existing.start,
+                existing.end,
+                &format!("{open}>\n{mirror}\n  </{qualified}>"),
+            ));
+        }
         Ok(replace_range(
             &updated,
             existing.content_start,
@@ -1079,7 +1100,9 @@ pub fn import_maven(store: &ConfigStore, directory: &Path) -> Result<MavenInstal
     }
     let version = healthy_maven(&path)?;
     let existing = store.load()?.mavens;
-    if let Some(found) = existing.iter().find(|maven| maven.path == path) {
+    if let Some(found) = existing.iter().find(|maven| {
+        crate::model::platform_path_key(&maven.path) == crate::model::platform_path_key(&path)
+    }) {
         return Ok(found.clone());
     }
     let id = if existing.iter().any(|maven| maven.version == version) {
@@ -1166,7 +1189,8 @@ pub fn install_maven(
     cancel: &AtomicBool,
     mut progress: impl FnMut(MavenProgress),
 ) -> Result<MavenInstall> {
-    let _lock = crate::shims::operation_lock(store)?;
+    // The integration lock is only taken for the final commit: holding it for a
+    // multi-minute download would block JDK switching, scans and imports.
     transport::check_cancel(cancel)?;
     let entry = maven_catalog()
         .into_iter()
@@ -1240,29 +1264,59 @@ pub fn install_maven(
         )));
     }
     progress(MavenProgress::stage("installing"));
+    let install = commit_maven_install(store, version, &source, &root, cancel)?;
+    progress(MavenProgress::stage("completed"));
+    Ok(install)
+}
+
+fn commit_maven_install(
+    store: &ConfigStore,
+    version: &str,
+    source: &Path,
+    root: &Path,
+    cancel: &AtomicBool,
+) -> Result<MavenInstall> {
+    let _lock = crate::shims::operation_lock(store)?;
+    if fs::read_link(root).is_ok() {
+        return Err(Error::Invalid("Refusing to follow a directory link".into()));
+    }
+    if mavens_dir(store)? != root {
+        return Err(Error::Invalid(
+            "Maven storage changed during installation; retry".into(),
+        ));
+    }
     let id = format!("maven-{version}");
+    if id.contains(['/', '\\', '\0']) || id == "." || id == ".." {
+        return Err(Error::Invalid("Invalid Maven version identifier".into()));
+    }
     let target = root.join(&id);
+    if target.parent() != Some(root) {
+        return Err(Error::Invalid(
+            "Maven directory must be a direct child of the managed directory".into(),
+        ));
+    }
     if target.exists() || store.load()?.mavens.iter().any(|maven| maven.id == id) {
         return Err(Error::Invalid(
             "This Maven version is already installed".into(),
         ));
     }
-    real_child_of(target.parent().unwrap_or(&root), &root)?;
     let install = MavenInstall {
         id,
         name: format!("Apache Maven {version}"),
         version: version.to_string(),
         path: target.clone(),
         source: MavenSource::Managed,
-        size_bytes: directory_size(&source).unwrap_or(0),
+        size_bytes: directory_size(source).unwrap_or(0),
     };
     transport::check_cancel(cancel)?;
-    fs::rename(&source, &target)?;
-    if let Err(error) = store.update(|config| {
-        config.mavens.push(install.clone());
-        Ok(())
+    fs::rename(source, &target)?;
+    if let Err(error) = real_child_of(&target, root).and_then(|()| {
+        store.update(|config| {
+            config.mavens.push(install.clone());
+            Ok(())
+        })
     }) {
-        // Roll back the committed directory when the config transaction fails.
+        // Roll back the committed directory when validation or the config transaction fails.
         if target.exists() {
             let rollback = root.join(format!(".jdeck-rollback-{version}"));
             let _ = fs::rename(&target, &rollback);
@@ -1270,7 +1324,6 @@ pub fn install_maven(
         }
         return Err(error);
     }
-    progress(MavenProgress::stage("completed"));
     Ok(install)
 }
 
@@ -1318,17 +1371,28 @@ pub fn remove_maven(store: &ConfigStore, id: &str) -> Result<()> {
             "Cannot remove a Maven bound to a project".into(),
         ));
     }
-    if install.source == MavenSource::Managed {
+    // Quarantine managed files first so a failed config commit can be rolled back
+    // instead of leaving a record that points at deleted files.
+    let mut quarantined = None;
+    if install.source == MavenSource::Managed && fs::symlink_metadata(&install.path).is_ok() {
         let root = mavens_dir(store)?;
         real_child_of(&install.path, &root)?;
-        if install.path.exists() {
-            safe_remove_tree(&install.path)?;
-        }
+        let trash = root.join(format!(".jdeck-trash-{}", unique_id()));
+        fs::rename(&install.path, &trash)?;
+        quarantined = Some(trash);
     }
-    store.update(|config| {
+    if let Err(error) = store.update(|config| {
         config.mavens.retain(|maven| maven.id != id);
         Ok(())
-    })?;
+    }) {
+        if let Some(trash) = &quarantined {
+            fs::rename(trash, &install.path)?;
+        }
+        return Err(error);
+    }
+    if let Some(trash) = quarantined {
+        safe_remove_tree(&trash)?;
+    }
     Ok(())
 }
 
@@ -1532,6 +1596,41 @@ mod tests {
     }
 
     #[test]
+    fn self_closing_mirrors_element_is_expanded_so_the_mirror_stays_inside() {
+        let updated =
+            update_mirror("<settings><mirrors/></settings>", MirrorPreset::Aliyun).unwrap();
+        let elements = parse_xml(&updated).unwrap();
+        let settings = root_settings(&elements).unwrap();
+        let mirrors = direct_children(&elements, settings, "mirrors");
+        assert_eq!(mirrors.len(), 1);
+        assert!(direct_child(&elements, mirrors[0], "mirror").is_some());
+        let status_mirrors: Vec<_> = elements
+            .iter()
+            .filter(|e| e.name == "mirror" && contained_in_settings(e, settings, &elements))
+            .collect();
+        assert_eq!(status_mirrors.len(), 1);
+        // Switching again keeps exactly one managed block.
+        let again = update_mirror(&updated, MirrorPreset::Tencent).unwrap();
+        assert_eq!(again.matches(MANAGED_BEGIN).count(), 1);
+        assert!(again.contains("jdeck-tencent"));
+    }
+
+    #[test]
+    fn removing_a_managed_maven_with_missing_files_still_drops_the_record() {
+        let temp = tempfile::tempdir().unwrap();
+        let store = ConfigStore::new(temp.path().join("jdeck"));
+        store.initialize().unwrap();
+        let root = mavens_dir(&store).unwrap();
+        fs::create_dir_all(&root).unwrap();
+        let source = fake_maven(&root.join(".jdeck-staging"), "3.8.8");
+        let install =
+            commit_maven_install(&store, "3.8.8", &source, &root, &AtomicBool::new(false)).unwrap();
+        fs::remove_dir_all(&install.path).unwrap();
+        remove_maven(&store, &install.id).unwrap();
+        assert!(store.load().unwrap().mavens.is_empty());
+    }
+
+    #[test]
     fn expands_a_self_closing_settings_root_before_inserting() {
         let updated = update_local_repository("<settings/>", Path::new("/tmp/repository")).unwrap();
         assert!(updated.contains("<settings>"));
@@ -1693,5 +1792,26 @@ mod tests {
             parse_checksum(&format!("{digest}  archive.tar.gz")),
             Some(digest)
         );
+    }
+
+    #[test]
+    fn commit_maven_install_places_managed_maven_in_root() {
+        let temp = tempfile::tempdir().unwrap();
+        let store = ConfigStore::new(temp.path().join("jdeck"));
+        store.initialize().unwrap();
+        let root = mavens_dir(&store).unwrap();
+        fs::create_dir_all(&root).unwrap();
+        let staging = root.join(".jdeck-staging");
+        fs::create_dir_all(&staging).unwrap();
+        let source = fake_maven(&staging, "3.9.9");
+        let cancel = AtomicBool::new(false);
+        let install = commit_maven_install(&store, "3.9.9", &source, &root, &cancel).unwrap();
+        assert_eq!(install.id, "maven-3.9.9");
+        assert_eq!(install.source, MavenSource::Managed);
+        assert!(install.path.is_dir());
+        assert_eq!(store.load().unwrap().mavens.len(), 1);
+        // Re-installing the same version is rejected cleanly.
+        let dup = fake_maven(&staging, "3.9.9");
+        assert!(commit_maven_install(&store, "3.9.9", &dup, &root, &cancel).is_err());
     }
 }

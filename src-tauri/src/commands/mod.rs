@@ -142,6 +142,21 @@ pub async fn bind_project(
 }
 
 #[tauri::command]
+pub async fn bind_project_maven(
+    app: tauri::AppHandle,
+    path: std::path::PathBuf,
+    maven_id: Option<String>,
+) -> Result<Config, String> {
+    let store = app.state::<ConfigStore>().inner().clone();
+    let config = blocking(move || {
+        jdeck_core::projects::bind_project_maven(&store, path, maven_id.as_deref())
+    })
+    .await?;
+    notify(&app, &config);
+    Ok(config)
+}
+
+#[tauri::command]
 pub async fn unbind_project(
     app: tauri::AppHandle,
     path: std::path::PathBuf,
@@ -270,7 +285,12 @@ pub fn cancel_maven_install(runtime: tauri::State<'_, crate::jobs::Runtime>) -> 
 #[tauri::command]
 pub async fn activate_maven(app: tauri::AppHandle, id: String) -> Result<Config, String> {
     let store = app.state::<ConfigStore>().inner().clone();
-    let config = blocking(move || jdeck_core::maven::activate_maven(&store, &id)).await?;
+    let source = shim_source(&app).map_err(|e| e.to_string())?;
+    let config = blocking(move || {
+        jdeck_core::shims::deploy(&store, &source)?;
+        jdeck_core::maven::activate_maven(&store, &id)
+    })
+    .await?;
     notify(&app, &config);
     Ok(config)
 }
@@ -709,7 +729,7 @@ pub async fn apply_snapshot(
     app: tauri::AppHandle,
     json: String,
     options: ApplyOptions,
-) -> Result<Config, String> {
+) -> Result<ApplyResult, String> {
     let store = app.state::<ConfigStore>().inner().clone();
     let profile = profile_home(&app)?;
     let result: ApplyResult = blocking(move || {
@@ -718,7 +738,7 @@ pub async fn apply_snapshot(
     })
     .await?;
     notify(&app, &result.config);
-    Ok(result.config)
+    Ok(result)
 }
 
 #[tauri::command]

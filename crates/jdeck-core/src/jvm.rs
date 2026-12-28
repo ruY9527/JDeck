@@ -68,7 +68,7 @@ pub fn parse_command_line(command: &str) -> ParsedCommand {
     );
     // Options whose value is a separate argument and must not be mistaken for
     // the main class.
-    const VALUE_FLAGS: [&str; 12] = [
+    const VALUE_FLAGS: [&str; 11] = [
         "-cp",
         "-classpath",
         "--class-path",
@@ -80,16 +80,22 @@ pub fn parse_command_line(command: &str) -> ParsedCommand {
         "--module",
         "-m",
         "-javaagent",
-        "-javaagent:",
     ];
     while index < tokens.len() {
         let token = tokens[index].as_str();
-        if VALUE_FLAGS.iter().any(|flag| {
-            token.eq_ignore_ascii_case(flag)
-                || token.starts_with(&format!("{flag}="))
-                || (flag.starts_with("--") && token.starts_with(&format!("{flag} ")))
-        }) {
+        if VALUE_FLAGS
+            .iter()
+            .any(|flag| token.eq_ignore_ascii_case(flag))
+        {
             index += 2;
+            continue;
+        }
+        if token.starts_with("-javaagent:")
+            || VALUE_FLAGS
+                .iter()
+                .any(|flag| token.starts_with(&format!("{flag}=")))
+        {
+            index += 1;
             continue;
         }
         if let Some(value) = token.strip_prefix("-Xmx") {
@@ -406,6 +412,9 @@ fn listening_ports() -> Result<HashMap<u32, Vec<u16>>> {
             ports.push(port);
         }
     }
+    for ports in map.values_mut() {
+        ports.sort_unstable();
+    }
     Ok(map)
 }
 
@@ -645,6 +654,10 @@ mod tests {
             parse_command_line(r#"java "-Dspring.profiles.active=dev,qa" -jar /opt/app.jar"#);
         assert_eq!(quoted.display_name, "app.jar");
         assert_eq!(quoted.profile.as_deref(), Some("dev,qa"));
+        let inline = parse_command_line(
+            "java --add-opens=java.base/java.lang=ALL-UNNAMED -javaagent:/opt/agent.jar -jar /opt/svc.jar",
+        );
+        assert_eq!(inline.display_name, "svc.jar");
     }
 
     #[test]

@@ -65,8 +65,7 @@ export function MavenPanel() {
     }
   }, []);
 
-  useEffect(() => { void refresh(); }, [refresh]);
-  useEffect(() => { if (config) void refresh(); }, [config?.revision]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { void refresh(); }, [refresh, config?.revision]);
   useEffect(() => {
     let closed = false;
     let dispose: (() => void) | undefined;
