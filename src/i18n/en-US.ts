@@ -148,6 +148,7 @@ export const enUS = {
   "projects.card.wrapper": "Wrapper: {hint}",
   "projects.card.missingBinding": "Missing: {id}",
   "projects.card.align": "Align to recommendation",
+  "projects.card.exportJdeck": "Export .jdeck.json",
   "projects.card.unbind": "Unbind",
   "projects.card.working": "Working…",
   "projects.alert.aria": "Add project binding",
@@ -378,6 +379,10 @@ export const enUS = {
   "terminal.copyConnect": "Copy the existing CMD integration command",
   "terminal.copiedConnect": "Integration command copied",
   "terminal.copiedHint": "Paste the command into an existing CMD once, then run where java to confirm the first entry is the JDeck shims.",
+  "terminal.unix.title": "Unix shell integration (zsh / bash)",
+  "terminal.unix.hint": "Prepends JDeck shims to PATH inside a managed marker block with backup and safe uninstall.",
+  "terminal.unix.install": "Connect shell",
+  "terminal.unix.uninstall": "Disconnect shell",
 
   "app.nav.processes": "Process radar",
   "processes.eyebrow": "RUNTIME RADAR",

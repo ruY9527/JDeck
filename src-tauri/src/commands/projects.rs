@@ -93,3 +93,24 @@ pub async fn unbind_project(
     notify(&app, &config);
     Ok(config)
 }
+
+#[tauri::command]
+pub async fn write_project_jdeck_json(
+    path: std::path::PathBuf,
+    java_version: Option<String>,
+    maven_version: Option<String>,
+    gradle_version: Option<String>,
+    force: Option<bool>,
+) -> Result<String, String> {
+    blocking(move || {
+        let written = jdeck_core::projects::write_jdeck_json(
+            &path,
+            java_version.as_deref(),
+            maven_version.as_deref(),
+            gradle_version.as_deref(),
+            force.unwrap_or(false),
+        )?;
+        Ok(written.to_string_lossy().into_owned())
+    })
+    .await
+}

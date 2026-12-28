@@ -1,6 +1,56 @@
 use crate::{no_arguments, profile_home, CliError};
-use jdeck_core::{config::ConfigStore, jvm, projects, snapshot};
+use jdeck_core::{
+    config::ConfigStore, gradle, jvm, maven, projects, selection, snapshot, terminal,
+};
 use std::{env, fs};
+
+pub(crate) fn handle_status(arguments: &[String]) -> Result<(), CliError> {
+    no_arguments(arguments, "jdeck-cli status")?;
+    let store = ConfigStore::user_default()?;
+    let config = store.load()?;
+    let cwd = env::current_dir()?;
+    let profile = profile_home()?;
+    let jdk = selection::resolve(&config, &cwd, env::var_os("JDECK_JAVA_VERSION").as_deref())
+        .ok()
+        .map(|selected| format!("{} ({})", selected.jdk.version, selected.jdk.id))
+        .unwrap_or_else(|| "none".into());
+    let mvn =
+        selection::resolve_maven(&config, &cwd, env::var_os("JDECK_MAVEN_VERSION").as_deref())
+            .ok()
+            .map(|selected| selected.version.clone())
+            .unwrap_or_else(|| "none".into());
+    let grd = selection::resolve_gradle(
+        &config,
+        &cwd,
+        env::var_os("JDECK_GRADLE_VERSION").as_deref(),
+    )
+    .ok()
+    .map(|selected| selected.version.clone())
+    .unwrap_or_else(|| "none".into());
+    let mvn_mirror = maven::inspect_maven(&profile)
+        .map(|s| crate::format_mirror_preset(s.preset))
+        .unwrap_or("unknown");
+    let grd_mirror = gradle::inspect_gradle(&profile, &store)
+        .map(|s| crate::format_mirror_preset(s.preset))
+        .unwrap_or("unknown");
+    let term = terminal::status(&store)
+        .map(|s| {
+            if cfg!(windows) {
+                format!(
+                    "cmd={},ps={}",
+                    s.cmd.cmd_autorun_installed, s.powershell.installed
+                )
+            } else {
+                format!("unix={}", s.unix.installed)
+            }
+        })
+        .unwrap_or_else(|_| "unknown".into());
+    println!("jdk={jdk}");
+    println!("maven={mvn}\tmirror={mvn_mirror}");
+    println!("gradle={grd}\tmirror={grd_mirror}");
+    println!("terminal={term}");
+    Ok(())
+}
 
 pub(crate) fn handle_init(arguments: &[String]) -> Result<(), CliError> {
     let mut java_version: Option<String> = None;

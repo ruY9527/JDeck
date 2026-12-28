@@ -6,6 +6,24 @@ JDeck 的全部版本演进。格式参考 [Keep a Changelog](https://keepachang
 
 ---
 
+## [0.7.0] - 2026-12-28
+
+> 桌面端 Unix Shell 接入与 `.jdeck.json` 导出闭环、Doctor 项目配置校验、CLI 总览与导入，以及 `README` 全仓版本对齐。
+
+### 新增
+
+- **M21 · 桌面端功能闭环**
+  - `src-tauri/src/commands/terminal.rs` 与 `lib.rs` 注册 `install_unix_profile` / `remove_unix_profile`；`TerminalConnection.tsx` 在 macOS / Linux 平台提供 `zsh` / `bash` 接入与卸载界面。
+  - `src-tauri/src/commands/projects.rs` 与 `lib.rs` 注册 `write_project_jdeck_json`；`Projects.tsx` 项目卡片新增「导出 `.jdeck.json`」操作（默认不覆盖已有文件）。
+  - `CommandPalette.tsx` 新增一键复制 `org.gradle.java.home` 与 Shell `export JAVA_HOME` 快捷命令。
+- **M22 · 诊断升级与 CLI 总览**
+  - `doctor.rs` 新增已绑定项目 `.jdeck.json` 语法与字段冲突检查（`project-jdeck-json`）。
+  - `jdeck-cli` 新增 `status`（一行汇总 JDK / Maven / Gradle / 镜像 / 终端接入状态）与 `jdk import <dir>`。
+- **M23 · 全仓文档对齐**
+  - 全仓版本统一至 `0.7.0`，同步更新 [`README.md`](README.md)、[`README_EN.md`](README_EN.md) 与 [`plan/V0_7_PLAN.md`](plan/V0_7_PLAN.md)。
+
+---
+
 ## [0.6.0] - 2026-12-28
 
 > 全工具链 `.jdeck.json`、环境快照补齐 Gradle、Unix Shell 终端接入与 CLI 镜像/缓存/初始化闭环。

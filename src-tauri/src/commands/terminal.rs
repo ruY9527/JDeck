@@ -96,6 +96,37 @@ pub async fn remove_powershell_profile(
 }
 
 #[tauri::command]
+pub async fn install_unix_profile(
+    app: tauri::AppHandle,
+) -> Result<jdeck_core::terminal::TerminalStatus, String> {
+    let store = app.state::<ConfigStore>().inner().clone();
+    let profile = profile_home(&app)?;
+    let source = shim_source(&app).map_err(|error| error.to_string())?;
+    blocking(move || {
+        if !cfg!(unix) {
+            return Err(jdeck_core::Error::Invalid(
+                "Unix shell profile integration is only available on macOS and Linux".into(),
+            ));
+        }
+        jdeck_core::shims::deploy(&store, &source)?;
+        let shims = store.home().join("shims");
+        jdeck_core::terminal::unix_profile::install_at(&store, &profile, &shims)
+    })
+    .await?;
+    jdeck_core::terminal::status(&app.state::<ConfigStore>()).map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+pub async fn remove_unix_profile(
+    app: tauri::AppHandle,
+) -> Result<jdeck_core::terminal::TerminalStatus, String> {
+    let store = app.state::<ConfigStore>().inner().clone();
+    let profile = profile_home(&app)?;
+    blocking(move || jdeck_core::terminal::unix_profile::uninstall_at(&store, &profile)).await?;
+    jdeck_core::terminal::status(&app.state::<ConfigStore>()).map_err(|error| error.to_string())
+}
+
+#[tauri::command]
 pub async fn open_java_terminal(app: tauri::AppHandle) -> Result<(), String> {
     let store = app.state::<ConfigStore>().inner().clone();
     let source = shim_source(&app).map_err(|error| error.to_string())?;

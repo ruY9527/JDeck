@@ -97,6 +97,18 @@ export function Projects() {
     try { await api.openProjectDirectory(path); }
     catch (reason) { setError(String(reason)); }
   }
+  async function exportJdeckJson(item: ProjectListItem) {
+    if (disabled) return;
+    setPending(item.binding.path); setError(null);
+    const javaVersion = item.bound_jdk ? String(item.bound_jdk.major_version) : null;
+    const mavenVersion = item.binding.maven_id ? (config?.mavens.find((m) => m.id === item.binding.maven_id)?.version ?? null) : null;
+    const gradleVersion = item.binding.gradle_id ? (config?.gradles.find((g) => g.id === item.binding.gradle_id)?.version ?? null) : null;
+    try {
+      await api.writeProjectJdeckJson(item.binding.path, javaVersion, mavenVersion, gradleVersion, false);
+      await refresh();
+    } catch (reason) { setError(String(reason)); }
+    finally { setPending(null); }
+  }
 
   const draftRecommended = matchingJdk(config, draft?.recommended_major ?? null);
   return <div>
@@ -182,6 +194,7 @@ export function Projects() {
             {config?.gradles.map((gradle) => <option key={gradle.id} value={gradle.id}>Gradle {gradle.version}</option>)}
           </select>}
           <Button variant="outline" disabled={disabled || !recommendedJdk || item.bound_jdk?.major_version === recommended} onClick={() => recommendedJdk && void bind(item.binding.path, recommendedJdk.id)}><WandSparkles />{t("projects.card.align")}</Button>
+          <Button variant="outline" disabled={disabled || !item.directory_exists || !item.bound_jdk} onClick={() => void exportJdeckJson(item)}>{t("projects.card.exportJdeck")}</Button>
           <Button variant="outline" disabled={disabled} onClick={() => void unbind(item.binding.path)}><Unlink />{pending === item.binding.path ? t("projects.card.working") : t("projects.card.unbind")}</Button>
         </div>
       </article>;

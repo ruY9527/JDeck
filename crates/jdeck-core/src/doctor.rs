@@ -197,6 +197,30 @@ pub fn diagnose(store: &ConfigStore, profile: &Path) -> Result<Report> {
             }),
         false,
     ));
+    let mut bad_jdeck = Vec::new();
+    for project in &config.projects {
+        let local = project.path.join(".jdeck.json");
+        if local.is_file() {
+            if let Err(error) = crate::projects::inspect_project(&project.path) {
+                bad_jdeck.push(format!("{} ({error})", local.display()));
+            }
+        }
+    }
+    checks.push(check(
+        "project-jdeck-json",
+        bad_jdeck.is_empty(),
+        false,
+        "项目 .jdeck.json 校验",
+        if bad_jdeck.is_empty() {
+            "已绑定项目的 .jdeck.json 均为有效配置".into()
+        } else {
+            format!(
+                "以下 .jdeck.json 存在格式或字段冲突：{}",
+                bad_jdeck.join("；")
+            )
+        },
+        false,
+    ));
     let score = if checks.is_empty() {
         100
     } else {

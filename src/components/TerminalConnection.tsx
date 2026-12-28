@@ -11,7 +11,7 @@ export function TerminalConnection() {
   const { t } = useI18n();
   const [status, setStatus] = useState<TerminalStatus | null>(null);
   const [opening, setOpening] = useState(false);
-  const [busy, setBusy] = useState<"cmd" | "powershell" | null>(null);
+  const [busy, setBusy] = useState<"cmd" | "powershell" | "unix" | null>(null);
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     let closed = false;
@@ -21,7 +21,45 @@ export function TerminalConnection() {
     return () => { closed = true; };
   }, [config?.revision, setError]);
 
-  if (!status || status.platform !== "windows") return null;
+  if (!status) return null;
+
+  async function run(kind: "cmd" | "powershell" | "unix", action: () => Promise<TerminalStatus>) {
+    setBusy(kind);
+    try { setStatus(await action()); }
+    catch (error) { setError(String(error)); }
+    finally { setBusy(null); }
+  }
+
+  if (status.platform !== "windows") {
+    const unix = status.unix;
+    if (!unix || !unix.supported) return null;
+    return <section className="panel mb-6 space-y-4" aria-label={t("terminal.aria")}>
+      <div>
+        <h2 className="flex items-center gap-2"><TerminalSquare className="size-4 text-primary" />{t("terminal.unix.title")}</h2>
+        <p className="hint mt-1">{t("terminal.unix.hint")}</p>
+      </div>
+      {unix.error && <p role="alert" className="rounded-md border border-destructive/40 p-3 text-sm text-destructive">{unix.error}</p>}
+      <ul className="space-y-2 text-sm">
+        {unix.targets.map((target) => <li key={target.path} className="rounded-md bg-muted/40 p-3">
+          <div className="flex items-center justify-between gap-3">
+            <span className="font-medium">{target.shell}</span>
+            <span className={`badge ${target.installed ? "bg-emerald-500/15 text-emerald-600" : "text-muted-foreground"}`}>{target.installed ? t("terminal.ps.connected") : t("terminal.ps.notConnected")}</span>
+          </div>
+          <p className="mt-1 break-all text-xs text-muted-foreground">{target.path}</p>
+          {target.error && <p className="mt-1 text-xs text-destructive">{target.error}</p>}
+        </li>)}
+      </ul>
+      <div className="flex flex-wrap gap-2">
+        {!unix.installed && <Button disabled={busy !== null || !config?.global_jdk_id} onClick={() => void run("unix", () => api.installUnixProfile())}>
+          <Link2 />{busy === "unix" ? t("terminal.ps.installing") : t("terminal.unix.install")}
+        </Button>}
+        {unix.installed && <Button variant="outline" disabled={busy !== null} onClick={() => void run("unix", () => api.removeUnixProfile())}>
+          <Link2 />{busy === "unix" ? t("terminal.ps.uninstalling") : t("terminal.unix.uninstall")}
+        </Button>}
+      </div>
+    </section>;
+  }
+
   const cmd = status.cmd;
   const powershell = status.powershell;
   const conflicts = cmd?.machine_path_conflicts ?? [];
@@ -29,13 +67,6 @@ export function TerminalConnection() {
   const other = cmd?.cmd_autorun_other_profile ?? null;
   const psOther = powershell.profiles.some((profile) => profile.other_profile);
   const psAny = powershell.profiles.some((profile) => profile.installed);
-
-  async function run(kind: "cmd" | "powershell", action: () => Promise<TerminalStatus>) {
-    setBusy(kind);
-    try { setStatus(await action()); }
-    catch (error) { setError(String(error)); }
-    finally { setBusy(null); }
-  }
 
   return <section className="panel mb-6 space-y-4" aria-label={t("terminal.aria")}>
     <div>

@@ -153,6 +153,26 @@ export function CommandPalette({ open, onOpen, onClose, onNavigate }: Props) {
         keywords: "doctor health check",
         run: async () => { await api.doctor(); onNavigate("doctor"); },
       },
+      {
+        id: "action:copy-gradle-home",
+        label: t("installed.current.copyGradleHome"),
+        group: t("palette.group.action"),
+        keywords: "gradle java home property copy",
+        run: async () => {
+          const active = config?.jdks.find((jdk) => jdk.id === config.global_jdk_id);
+          if (active) await navigator.clipboard.writeText(`org.gradle.java.home=${active.path.replace(/\\/g, "/")}`);
+        },
+      },
+      {
+        id: "action:copy-shell-export",
+        label: t("installed.current.copyShellExport"),
+        group: t("palette.group.action"),
+        keywords: "export java home shell copy",
+        run: async () => {
+          const active = config?.jdks.find((jdk) => jdk.id === config.global_jdk_id);
+          if (active) await navigator.clipboard.writeText(`export JAVA_HOME="${active.path}"`);
+        },
+      },
     );
     return result;
   }, [config, locale, acceptConfig, saveSettings, onNavigate]);

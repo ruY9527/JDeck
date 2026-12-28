@@ -149,6 +149,7 @@ export const zhCN = {
   "projects.card.wrapper": "Wrapper：{hint}",
   "projects.card.missingBinding": "缺失：{id}",
   "projects.card.align": "对齐推荐",
+  "projects.card.exportJdeck": "导出 .jdeck.json",
   "projects.card.unbind": "解除绑定",
   "projects.card.working": "处理中…",
   "projects.alert.aria": "添加项目绑定",
@@ -379,6 +380,10 @@ export const zhCN = {
   "terminal.copyConnect": "复制已有 CMD 接入命令",
   "terminal.copiedConnect": "已复制接入命令",
   "terminal.copiedHint": "将命令粘贴到已有 CMD 执行一次，再运行 where java 检查首项是否为 JDeck shims。",
+  "terminal.unix.title": "Unix Shell 终端接入（zsh / bash）",
+  "terminal.unix.hint": "以托管标记块方式将 JDeck shims 前置到 PATH，写入前备份且支持安全卸载。",
+  "terminal.unix.install": "接入 Shell",
+  "terminal.unix.uninstall": "卸载接入",
 
   "app.nav.processes": "进程雷达",
   "processes.eyebrow": "RUNTIME RADAR",

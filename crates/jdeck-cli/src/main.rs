@@ -23,6 +23,8 @@ Usage:
   jdeck-cli gradle cache ls | clean <dir> [--yes]
   jdeck-cli init [--jdk <id|major>] [--maven <id|ver>] [--gradle <id|ver>] [--force]
   jdeck-cli ps
+  jdeck-cli status
+  jdeck-cli jdk import <dir>
   jdeck-cli snapshot export | preview <file> | apply <file> [--mirrors] [--preferences] [--activate]
   jdeck-cli doctor
 
@@ -47,6 +49,8 @@ Commands:
   gradle cache ...      List or clean Gradle cache subdirectories (--yes to delete)
   init                  Create a repository .jdeck.json toolchain file
   ps                    List running JVM processes
+  status                Show compact JDK, Maven, Gradle, mirror and terminal status
+  jdk import <dir>      Register an existing local JDK directory
   snapshot ...          Export, preview or apply a sanitized environment snapshot
   doctor                Run read-only diagnostics
 
@@ -157,6 +161,17 @@ fn run() -> Result<(), CliError> {
         "gradle" => tools::handle_gradle(&arguments)?,
         "init" => snapshot_cmd::handle_init(&arguments)?,
         "ps" => snapshot_cmd::handle_ps(&arguments)?,
+        "status" => snapshot_cmd::handle_status(&arguments)?,
+        "jdk" => {
+            if arguments.len() != 2 || arguments[0] != "import" {
+                return Err(CliError::usage("Usage: jdeck-cli jdk import <dir>"));
+            }
+            let store = jdeck_core::config::ConfigStore::user_default()?;
+            let path = PathBuf::from(&arguments[1]);
+            let config = jdeck_core::scan::import(&store, &path)?;
+            println!("jdks={}", config.jdks.len());
+            println!("imported={}", path.display());
+        }
         "snapshot" => snapshot_cmd::handle_snapshot(&arguments)?,
         "doctor" => {
             no_arguments(&arguments, "jdeck-cli doctor")?;
