@@ -38,8 +38,12 @@ pub(crate) fn current(config: &jdeck_core::model::Config) -> Result<(), CliError
     Ok(())
 }
 
-pub(crate) fn doctor_report(store: &ConfigStore) -> Result<(), CliError> {
+pub(crate) fn doctor_report(store: &ConfigStore, json: bool) -> Result<(), CliError> {
     let report = doctor::diagnose(store, &profile_home()?)?;
+    if json {
+        println!("{}", doctor::report_to_pretty_json(&report)?);
+        return Ok(());
+    }
     println!("score={}", report.score);
     for check in report.checks {
         let status = match check.status {

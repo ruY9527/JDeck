@@ -167,6 +167,8 @@ export function Projects() {
               <h2 className="break-all">{name}</h2>
               <span className="badge">{item.inspection ? t(buildLabels[item.inspection.build_system]) : t("projects.card.unavailable")}</span>
               {item.inspection?.wrapper_hint && <span className="badge">{t("projects.card.wrapper", { hint: item.inspection.wrapper_hint })}</span>}
+              {item.inspection?.declared_maven && <span className="badge">{t("projects.card.declaredMaven", { version: item.inspection.declared_maven })}</span>}
+              {item.inspection?.declared_gradle && <span className="badge">{t("projects.card.declaredGradle", { version: item.inspection.declared_gradle })}</span>}
               <span className={`badge ${item.recommendation_status === "mismatch" || item.recommendation_status === "missing_jdk" || !item.directory_exists ? "text-destructive" : ""}`}>{t(statusKey(item))}</span>
             </div>
             <p className="mt-2 break-all text-xs text-muted-foreground">{item.binding.path}</p>

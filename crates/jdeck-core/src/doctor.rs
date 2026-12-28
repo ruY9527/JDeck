@@ -38,6 +38,9 @@ pub struct Report {
     pub checks: Vec<Check>,
     pub backups: Vec<PathBuf>,
 }
+pub fn report_to_pretty_json(report: &Report) -> Result<String> {
+    Ok(serde_json::to_string_pretty(report)?)
+}
 fn check(id: &str, okay: bool, severe: bool, title: &str, detail: String, can_fix: bool) -> Check {
     Check {
         id: id.into(),
@@ -55,6 +58,17 @@ fn check(id: &str, okay: bool, severe: bool, title: &str, detail: String, can_fi
         detail_key: None,
         params: BTreeMap::new(),
     }
+}
+fn check_i18n(
+    mut item: Check,
+    detail_key: impl Into<String>,
+    params: Vec<(&str, String)>,
+) -> Check {
+    item.detail_key = Some(detail_key.into());
+    for (k, v) in params {
+        item.params.insert(k.into(), v);
+    }
+    item
 }
 fn same_path(a: &Path, b: &Path) -> bool {
     platform_path_key(a).trim_end_matches(['/', '\\'])
@@ -80,17 +94,25 @@ pub fn diagnose(store: &ConfigStore, profile: &Path) -> Result<Report> {
         })
         .copied()
         .collect();
-    checks.push(check(
-        "shims",
-        missing.is_empty(),
-        true,
-        "Java 启动器",
+    checks.push(check_i18n(
+        check(
+            "shims",
+            missing.is_empty(),
+            true,
+            "Java 启动器",
+            if missing.is_empty() {
+                "全部 Java 启动器已部署".into()
+            } else {
+                format!("缺少：{}", missing.join(", "))
+            },
+            true,
+        ),
         if missing.is_empty() {
-            "全部 Java 启动器已部署".into()
+            "doctor.check.shims.ok"
         } else {
-            format!("缺少：{}", missing.join(", "))
+            "doctor.check.shims.missing"
         },
-        true,
+        vec![("missing", missing.join(", "))],
     ));
     match environment::snapshot(profile) {
         Ok(state) => inspect_persisted(&state, &shims, &mut checks),
@@ -168,34 +190,64 @@ pub fn diagnose(store: &ConfigStore, profile: &Path) -> Result<Report> {
         false,
     ));
     let mvn = resolved(&entries, "mvn");
-    checks.push(check(
-        "mvn-shim",
-        mvn.as_ref()
-            .is_some_and(|p| p.parent().is_some_and(|parent| same_path(parent, &shims))),
-        false,
-        "Maven 启动器命中",
-        mvn.as_ref()
-            .map(|p| format!("mvn：{}", p.display()))
-            .unwrap_or_else(|| {
-                "PATH 中未找到 mvn；启用 Maven 版本后将自动通过 JDeck shims 提供。".into()
-            }),
-        false,
+    let mvn_hit = mvn
+        .as_ref()
+        .is_some_and(|p| p.parent().is_some_and(|parent| same_path(parent, &shims)));
+    checks.push(check_i18n(
+        check(
+            "mvn-shim",
+            mvn_hit,
+            false,
+            "Maven 启动器命中",
+            mvn.as_ref()
+                .map(|p| format!("mvn：{}", p.display()))
+                .unwrap_or_else(|| {
+                    "PATH 中未找到 mvn；启用 Maven 版本后将自动通过 JDeck shims 提供。".into()
+                }),
+            false,
+        ),
+        if mvn.is_some() {
+            "doctor.check.mvn-shim.found"
+        } else {
+            "doctor.check.mvn-shim.missing"
+        },
+        vec![(
+            "path",
+            mvn.as_ref()
+                .map(|p| p.display().to_string())
+                .unwrap_or_default(),
+        )],
     ));
     let gradle = resolved(&entries, "gradle");
-    checks.push(check(
-        "gradle-shim",
-        gradle
-            .as_ref()
-            .is_some_and(|p| p.parent().is_some_and(|parent| same_path(parent, &shims))),
-        false,
-        "Gradle 启动器命中",
-        gradle
-            .as_ref()
-            .map(|p| format!("gradle：{}", p.display()))
-            .unwrap_or_else(|| {
-                "PATH 中未找到 gradle；启用 Gradle 版本后将自动通过 JDeck shims 提供。".into()
-            }),
-        false,
+    let gradle_hit = gradle
+        .as_ref()
+        .is_some_and(|p| p.parent().is_some_and(|parent| same_path(parent, &shims)));
+    checks.push(check_i18n(
+        check(
+            "gradle-shim",
+            gradle_hit,
+            false,
+            "Gradle 启动器命中",
+            gradle
+                .as_ref()
+                .map(|p| format!("gradle：{}", p.display()))
+                .unwrap_or_else(|| {
+                    "PATH 中未找到 gradle；启用 Gradle 版本后将自动通过 JDeck shims 提供。".into()
+                }),
+            false,
+        ),
+        if gradle.is_some() {
+            "doctor.check.gradle-shim.found"
+        } else {
+            "doctor.check.gradle-shim.missing"
+        },
+        vec![(
+            "path",
+            gradle
+                .as_ref()
+                .map(|p| p.display().to_string())
+                .unwrap_or_default(),
+        )],
     ));
     let mut bad_jdeck = Vec::new();
     for project in &config.projects {
@@ -206,20 +258,28 @@ pub fn diagnose(store: &ConfigStore, profile: &Path) -> Result<Report> {
             }
         }
     }
-    checks.push(check(
-        "project-jdeck-json",
-        bad_jdeck.is_empty(),
-        false,
-        "项目 .jdeck.json 校验",
+    checks.push(check_i18n(
+        check(
+            "project-jdeck-json",
+            bad_jdeck.is_empty(),
+            false,
+            "项目 .jdeck.json 校验",
+            if bad_jdeck.is_empty() {
+                "已绑定项目的 .jdeck.json 均为有效配置".into()
+            } else {
+                format!(
+                    "以下 .jdeck.json 存在格式或字段冲突：{}",
+                    bad_jdeck.join("；")
+                )
+            },
+            false,
+        ),
         if bad_jdeck.is_empty() {
-            "已绑定项目的 .jdeck.json 均为有效配置".into()
+            "doctor.check.project-jdeck-json.ok"
         } else {
-            format!(
-                "以下 .jdeck.json 存在格式或字段冲突：{}",
-                bad_jdeck.join("；")
-            )
+            "doctor.check.project-jdeck-json.bad"
         },
-        false,
+        vec![("errors", bad_jdeck.join("；"))],
     ));
     let score = if checks.is_empty() {
         100
@@ -288,7 +348,11 @@ fn inspect_persisted(state: &EnvironmentState, shims: &Path, checks: &mut Vec<Ch
     }
 }
 fn inspect_process(entries: &[PathBuf], shims: &Path, checks: &mut Vec<Check>) {
-    checks.push(check("process-path", entries.first().is_some_and(|entry| same_path(entry, shims)), false, "当前进程 PATH", "此项反映 JDeck 启动时继承的 PATH。首次配置后需重开终端和 JDeck 一次；之后切换 JDK 无需重启终端。若系统级 PATH 中 Java 排在用户 PATH 前，请手动调整系统项。".into(), false));
+    checks.push(check_i18n(
+        check("process-path", entries.first().is_some_and(|entry| same_path(entry, shims)), false, "当前进程 PATH", "此项反映 JDeck 启动时继承的 PATH。首次配置后需重开终端和 JDeck 一次；之后切换 JDK 无需重启终端。若系统级 PATH 中 Java 排在用户 PATH 前，请手动调整系统项。".into(), false),
+        "doctor.check.process-path.detail",
+        vec![],
+    ));
     let java = resolved(entries, "java");
     let javac = resolved(entries, "javac");
     let consistent = java

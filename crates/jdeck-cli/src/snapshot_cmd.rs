@@ -5,7 +5,11 @@ use jdeck_core::{
 use std::{env, fs};
 
 pub(crate) fn handle_status(arguments: &[String]) -> Result<(), CliError> {
-    no_arguments(arguments, "jdeck-cli status")?;
+    let show_disk = match arguments {
+        [] => false,
+        [flag] if flag == "--disk" => true,
+        _ => return Err(CliError::usage("Usage: jdeck-cli status [--disk]")),
+    };
     let store = ConfigStore::user_default()?;
     let config = store.load()?;
     let cwd = env::current_dir()?;
@@ -49,6 +53,94 @@ pub(crate) fn handle_status(arguments: &[String]) -> Result<(), CliError> {
     println!("maven={mvn}\tmirror={mvn_mirror}");
     println!("gradle={grd}\tmirror={grd_mirror}");
     println!("terminal={term}");
+    if show_disk {
+        let jdk_bytes: u64 = config.jdks.iter().map(|j| j.size_bytes).sum();
+        let mvn_bytes: u64 = config.mavens.iter().map(|m| m.size_bytes).sum();
+        let grd_bytes: u64 = config.gradles.iter().map(|g| g.size_bytes).sum();
+        let stale_bytes = maven::scan_maven_stale_files(&profile)
+            .map(|r| r.total_bytes)
+            .unwrap_or(0);
+        println!(
+            "disk_bytes\tjdk={jdk_bytes}\tmaven={mvn_bytes}\tgradle={grd_bytes}\tmaven_stale={stale_bytes}"
+        );
+    }
+    Ok(())
+}
+
+pub(crate) fn handle_env(arguments: &[String]) -> Result<(), CliError> {
+    let default_shell = if cfg!(windows) { "pwsh" } else { "sh" };
+    let shell = match arguments {
+        [] => default_shell,
+        [flag, value] if flag == "--shell" => value.as_str(),
+        _ => {
+            return Err(CliError::usage(
+                "Usage: jdeck-cli env [--shell sh|pwsh|cmd]",
+            ));
+        }
+    };
+    if !matches!(shell, "sh" | "pwsh" | "cmd") {
+        return Err(CliError::usage("Unknown shell. Use sh, pwsh or cmd."));
+    }
+    let store = ConfigStore::user_default()?;
+    let config = store.load()?;
+    let cwd = env::current_dir()?;
+    let shims = store.home().join("shims");
+    let jdk = selection::resolve(&config, &cwd, env::var_os("JDECK_JAVA_VERSION").as_deref())
+        .ok()
+        .map(|s| s.jdk.path.clone());
+    let mvn =
+        selection::resolve_maven(&config, &cwd, env::var_os("JDECK_MAVEN_VERSION").as_deref())
+            .ok()
+            .map(|s| s.path.clone());
+    let grd = selection::resolve_gradle(
+        &config,
+        &cwd,
+        env::var_os("JDECK_GRADLE_VERSION").as_deref(),
+    )
+    .ok()
+    .map(|s| s.path.clone());
+    match shell {
+        "sh" => {
+            if let Some(p) = jdk {
+                println!("export JAVA_HOME='{}'", p.display());
+            }
+            if let Some(p) = mvn {
+                println!("export M2_HOME='{}'", p.display());
+                println!("export MAVEN_HOME='{}'", p.display());
+            }
+            if let Some(p) = grd {
+                println!("export GRADLE_HOME='{}'", p.display());
+            }
+            println!("export PATH='{}':\"$PATH\"", shims.display());
+        }
+        "pwsh" => {
+            if let Some(p) = jdk {
+                println!("$env:JAVA_HOME = '{}'", p.display());
+            }
+            if let Some(p) = mvn {
+                println!("$env:M2_HOME = '{}'", p.display());
+                println!("$env:MAVEN_HOME = '{}'", p.display());
+            }
+            if let Some(p) = grd {
+                println!("$env:GRADLE_HOME = '{}'", p.display());
+            }
+            println!("$env:PATH = '{};' + $env:PATH", shims.display());
+        }
+        "cmd" => {
+            if let Some(p) = jdk {
+                println!("set \"JAVA_HOME={}\"", p.display());
+            }
+            if let Some(p) = mvn {
+                println!("set \"M2_HOME={}\"", p.display());
+                println!("set \"MAVEN_HOME={}\"", p.display());
+            }
+            if let Some(p) = grd {
+                println!("set \"GRADLE_HOME={}\"", p.display());
+            }
+            println!("set \"PATH={};%PATH%\"", shims.display());
+        }
+        _ => unreachable!(),
+    }
     Ok(())
 }
 

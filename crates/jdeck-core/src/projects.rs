@@ -21,6 +21,10 @@ pub struct ProjectInspection {
     pub existing_version_file: Option<String>,
     #[serde(default)]
     pub wrapper_hint: Option<String>,
+    #[serde(default)]
+    pub declared_maven: Option<String>,
+    #[serde(default)]
+    pub declared_gradle: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
@@ -244,6 +248,15 @@ pub fn inspect_project(dir: impl AsRef<Path>) -> Result<ProjectInspection> {
     let (recommended_major, recommendation_source) = build_recommendation
         .or(local_recommendation)
         .map_or((None, None), |(major, source)| (Some(major), Some(source)));
+    let (declared_maven, declared_gradle) = if local_path.is_file() {
+        let local: LocalConfig = serde_json::from_slice(&fs::read(&local_path)?)?;
+        (
+            local.maven_version.or(local.maven_id),
+            local.gradle_version.or(local.gradle_id),
+        )
+    } else {
+        (None, None)
+    };
     let wrapper_hint = detect_wrapper(&path);
     Ok(ProjectInspection {
         name: path
@@ -262,6 +275,8 @@ pub fn inspect_project(dir: impl AsRef<Path>) -> Result<ProjectInspection> {
         recommendation_source,
         existing_version_file,
         wrapper_hint,
+        declared_maven,
+        declared_gradle,
     })
 }
 

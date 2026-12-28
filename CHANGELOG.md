@@ -6,6 +6,24 @@ JDeck 的全部版本演进。格式参考 [Keep a Changelog](https://keepachang
 
 ---
 
+## [0.8.0] - 2026-12-28
+
+> Doctor 100% 双语化、项目卡片感知 `.jdeck.json` 工具链、`jdeck-cli env` / `doctor --json` / `status --disk` 以及官网兜底版本对齐。
+
+### 新增
+
+- **M24 · Doctor 双语化与 `.jdeck.json` 差异感知**
+  - `doctor.rs` 新增 `check_i18n`，为 `shims`、`process-path`、`mvn-shim`、`gradle-shim`、`project-jdeck-json` 等核心体检项补齐 `title_key` / `detail_key` + `params`，并同步完善 `zh-CN.ts` / `en-US.ts`（含 `doctor.check.project-jdeck-json.title`）。
+  - `projects.rs` 的 `ProjectInspection` 新增 `declared_maven` / `declared_gradle`（`#[serde(default)]`）；`Projects.tsx` 项目卡片直接展示 `.jdeck.json` 声明的 Maven / Gradle 版本。
+- **M25 · CLI 自动化增强**
+  - `jdeck-cli env [--shell sh|pwsh|cmd]`：只读输出可直接 `eval` / `Invoke-Expression` 的 `JAVA_HOME`、`M2_HOME`、`MAVEN_HOME`、`GRADLE_HOME` 与 `PATH`。
+  - `jdeck-cli doctor --json`：输出机器可读 JSON 体检报告。
+  - `jdeck-cli status --disk`：追加托管 JDK / Maven / Gradle 与 Maven 残留文件的只读体积汇总。
+- **M26 · 官网对齐与版本统一**
+  - 更新 `website/src/lib/github.ts` 的 `FALLBACK_VERSION` 与全仓版本号至 `0.8.0`，新增 [`plan/V0_8_PLAN.md`](plan/V0_8_PLAN.md)。
+
+---
+
 ## [0.7.0] - 2026-12-28
 
 > 桌面端 Unix Shell 接入与 `.jdeck.json` 导出闭环、Doctor 项目配置校验、CLI 总览与导入，以及 `README` 全仓版本对齐。
