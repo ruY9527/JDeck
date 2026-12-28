@@ -6,6 +6,26 @@ JDeck 的全部版本演进。格式参考 [Keep a Changelog](https://keepachang
 
 ---
 
+## [1.0.0] - 2026-12-28
+
+> **JDeck 首个正式稳定版（GA）**：冻结 `1.x` 配置、`.jdeck.json`、脱敏快照与 CLI 契约，完整交付 JDK / Maven / Gradle 三套多版本管理、跨平台终端接入、进程雷达与全双语界面。
+
+### 里程碑总览（`v0.1.0` → `v1.0.0`）
+
+- **多版本管理与极简 Shim 热切换**：JDK、Apache Maven 与 Gradle 全支持本地导入、精选目录、HTTPS + 校验和安全安装、隔离提交回滚与 Shim 热切换。
+- **团队可复现配置与换机快照**：项目级 `.jdeck.json` / `.java-version` 支持 JDK / Maven / Gradle 三件套（含 GUI 导出与差异感知徽章）；脱敏环境快照支持导出、预览、缺失引导与勾选应用。
+- **跨平台终端接入**：Windows CMD AutoRun / PowerShell Profile 与 macOS/Linux Unix Shell（`zsh` / `bash`）托管块接入，全部支持备份与 compare-before-restore 安全卸载。
+- **运行中 JVM 进程雷达与双语诊断**：支持 PID / 端口 / 内存 / 命中 JDK 过滤、线程快照与二次校验终止；Doctor 全部体检项均已结构化双语化并支持 JSON 输出。
+- **伴生 CLI**：完整覆盖 `ls` / `current` / `use` / `local` / `projects` / `maven` / `gradle` / `init` / `ps` / `status [--disk]` / `env [--shell]` / `jdk import|rm` / `completions` / `snapshot` / `doctor [--json]`。
+
+### 兼容性与稳定性承诺
+
+- `config.json` 保持 `schema_version = 1`，`v0.1.0`–`v0.9.0` 配置可直接平滑升级。
+- 未引入静默无签名自动更新；签名热更新保留在 [`plan/RELEASE_SIGNING.md`](plan/RELEASE_SIGNING.md) 供 `v1.1.0+` 按需启用。
+- 详见 [`plan/V1_0_PLAN.md`](plan/V1_0_PLAN.md) 与 [`plan/V1_0_CHECKLIST.md`](plan/V1_0_CHECKLIST.md)。
+
+---
+
 ## [0.9.0] - 2026-12-28
 
 > Pre-1.0 Polish：Doctor 100% 双语化收尾、CLI 自动补全与 JDK 安全卸载、进程雷达 JDK 筛选及 `v1.0.0` 验收清单。
