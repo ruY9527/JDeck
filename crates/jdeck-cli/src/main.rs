@@ -25,7 +25,8 @@ Usage:
   jdeck-cli ps
   jdeck-cli status [--disk]
   jdeck-cli env [--shell sh|pwsh|cmd]
-  jdeck-cli jdk import <dir>
+  jdeck-cli jdk import <dir> | jdk rm <id> [--yes]
+  jdeck-cli completions <bash|zsh|pwsh>
   jdeck-cli snapshot export | preview <file> | apply <file> [--mirrors] [--preferences] [--activate]
   jdeck-cli doctor [--json]
 
@@ -53,6 +54,8 @@ Commands:
   status [--disk]       Show compact JDK, Maven, Gradle, mirror and terminal status
   env [--shell name]    Print eval-ready environment exports (sh/pwsh/cmd)
   jdk import <dir>      Register an existing local JDK directory
+  jdk rm <id> [--yes]   Remove a registered JDK (--yes to actually delete)
+  completions <shell>   Print shell completions (bash/zsh/pwsh)
   snapshot ...          Export, preview or apply a sanitized environment snapshot
   doctor [--json]       Run read-only diagnostics (optionally as JSON)
 
@@ -166,15 +169,43 @@ fn run() -> Result<(), CliError> {
         "status" => snapshot_cmd::handle_status(&arguments)?,
         "env" => snapshot_cmd::handle_env(&arguments)?,
         "jdk" => {
-            if arguments.len() != 2 || arguments[0] != "import" {
-                return Err(CliError::usage("Usage: jdeck-cli jdk import <dir>"));
-            }
             let store = jdeck_core::config::ConfigStore::user_default()?;
-            let path = PathBuf::from(&arguments[1]);
-            let config = jdeck_core::scan::import(&store, &path)?;
-            println!("jdks={}", config.jdks.len());
-            println!("imported={}", path.display());
+            match arguments.as_slice() {
+                [action, dir] if action == "import" => {
+                    let path = PathBuf::from(dir);
+                    let config = jdeck_core::scan::import(&store, &path)?;
+                    println!("jdks={}", config.jdks.len());
+                    println!("imported={}", path.display());
+                }
+                [action, id, flags @ ..] if action == "rm" => {
+                    let confirmed = flags == ["--yes"];
+                    if !confirmed && !flags.is_empty() {
+                        return Err(CliError::usage("Usage: jdeck-cli jdk rm <id> [--yes]"));
+                    }
+                    if confirmed {
+                        let mutation = jdeck_core::management::remove_jdk(&store, id)?;
+                        println!("removed={id}");
+                        println!("remaining={}", mutation.config.jdks.len());
+                    } else {
+                        let config = store.load()?;
+                        let target = config
+                            .jdks
+                            .iter()
+                            .find(|jdk| jdk.id == *id)
+                            .ok_or_else(|| CliError::runtime(format!("JDK '{id}' not found")))?;
+                        println!("dry_run=true");
+                        println!("would_remove={}", target.id);
+                        println!("path={}", target.path.display());
+                    }
+                }
+                _ => {
+                    return Err(CliError::usage(
+                        "Usage: jdeck-cli jdk <import <dir>|rm <id> [--yes]>",
+                    ));
+                }
+            }
         }
+        "completions" => snapshot_cmd::handle_completions(&arguments)?,
         "snapshot" => snapshot_cmd::handle_snapshot(&arguments)?,
         "doctor" => {
             let json = match arguments.as_slice() {

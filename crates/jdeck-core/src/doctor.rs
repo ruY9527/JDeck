@@ -308,7 +308,11 @@ fn inspect_persisted(state: &EnvironmentState, shims: &Path, checks: &mut Vec<Ch
                 .and_then(|v| v.text().ok())
                 .unwrap_or_default();
             let first = text.split(';').next().unwrap_or("").trim_matches('"');
-            checks.push(check("user-path", same_path(Path::new(first), shims), true, "用户 PATH 优先级", format!("用户 PATH 首项：{}。自动修复只调整 HKCU 用户变量；机器级 PATH 的冲突需手动处理。", if first.is_empty() { "未配置" } else { first }), true));
+            checks.push(check_i18n(
+                check("user-path", same_path(Path::new(first), shims), true, "用户 PATH 优先级", format!("用户 PATH 首项：{}。自动修复只调整 HKCU 用户变量；机器级 PATH 的冲突需手动处理。", if first.is_empty() { "未配置" } else { first }), true),
+                "doctor.check.user-path.windows",
+                vec![("first", if first.is_empty() { "—".into() } else { first.into() })],
+            ));
         }
         EnvironmentState::Macos { files } => {
             let marker = "# >>> JDeck initialize >>>";
@@ -322,7 +326,11 @@ fn inspect_persisted(state: &EnvironmentState, shims: &Path, checks: &mut Vec<Ch
                 text.contains(marker)
                     && path_line.is_some_and(|line| text.lines().any(|value| value == line))
             });
-            checks.push(check("user-path", ready, true, "Shell 初始化", "检查 .zshrc / .bash_profile 中带标记的 JDeck PATH 块；首次配置后需新开 Shell 或手动 source 一次。".into(), true));
+            checks.push(check_i18n(
+                check("user-path", ready, true, "Shell 初始化", "检查 .zshrc / .bash_profile 中带标记的 JDeck PATH 块；首次配置后需新开 Shell 或手动 source 一次。".into(), true),
+                "doctor.check.user-path.unix",
+                vec![],
+            ));
             let mut conflicts = vec![];
             for file in files {
                 let text = String::from_utf8_lossy(file.contents.as_deref().unwrap_or_default());
@@ -343,7 +351,11 @@ fn inspect_persisted(state: &EnvironmentState, shims: &Path, checks: &mut Vec<Ch
                     }
                 }
             }
-            checks.push(check("shell-java-home", conflicts.is_empty(), false, "Shell 中的 JAVA_HOME", if conflicts.is_empty() { "未发现 JDeck 块之外的硬编码赋值".into() } else { format!("请备份后检查以下赋值，并将 JAVA_HOME 指向 JDeck current：{}。JDeck 不会自动删除用户的 Shell 指令。", conflicts.join("；")) }, false));
+            checks.push(check_i18n(
+                check("shell-java-home", conflicts.is_empty(), false, "Shell 中的 JAVA_HOME", if conflicts.is_empty() { "未发现 JDeck 块之外的硬编码赋值".into() } else { format!("请备份后检查以下赋值，并将 JAVA_HOME 指向 JDeck current：{}。JDeck 不会自动删除用户的 Shell 指令。", conflicts.join("；")) }, false),
+                if conflicts.is_empty() { "doctor.check.shell-java-home.ok" } else { "doctor.check.shell-java-home.conflict" },
+                vec![("list", conflicts.join("；"))],
+            ));
         }
     }
 }
@@ -359,22 +371,27 @@ fn inspect_process(entries: &[PathBuf], shims: &Path, checks: &mut Vec<Check>) {
         .as_ref()
         .zip(javac.as_ref())
         .is_some_and(|(a, b)| same_path(a.parent().unwrap(), b.parent().unwrap()));
-    checks.push(check(
-        "java-javac",
-        consistent,
-        true,
-        "java / javac 来源",
-        format!(
-            "java：{}；javac：{}。不同目录时请将 JDeck shims 置于两者之前。",
-            java.as_ref()
-                .map(|p| p.display().to_string())
-                .unwrap_or_else(|| "未找到".into()),
-            javac
-                .as_ref()
-                .map(|p| p.display().to_string())
-                .unwrap_or_else(|| "未找到".into())
+    let java_str = java
+        .as_ref()
+        .map(|p| p.display().to_string())
+        .unwrap_or_else(|| "未找到".into());
+    let javac_str = javac
+        .as_ref()
+        .map(|p| p.display().to_string())
+        .unwrap_or_else(|| "未找到".into());
+    checks.push(check_i18n(
+        check(
+            "java-javac",
+            consistent,
+            true,
+            "java / javac 来源",
+            format!(
+                "java：{java_str}；javac：{javac_str}。不同目录时请将 JDeck shims 置于两者之前。"
+            ),
+            false,
         ),
-        false,
+        "doctor.check.java-javac.detail",
+        vec![("java", java_str), ("javac", javac_str)],
     ));
     let mut seen = std::collections::HashSet::new();
     let java_dirs: Vec<_> = entries
@@ -386,24 +403,30 @@ fn inspect_process(entries: &[PathBuf], shims: &Path, checks: &mut Vec<Check>) {
                 .is_file()
         })
         .collect();
-    checks.push(check(
-        "multiple-java",
-        java_dirs.len() <= 1,
-        false,
-        "多个 Java 路径",
+    let dir_list = java_dirs
+        .iter()
+        .map(|p| p.display().to_string())
+        .collect::<Vec<_>>()
+        .join("；");
+    checks.push(check_i18n(
+        check(
+            "multiple-java",
+            java_dirs.len() <= 1,
+            false,
+            "多个 Java 路径",
+            if java_dirs.len() <= 1 {
+                "PATH 未发现多个 Java 目录".into()
+            } else {
+                format!("以下目录均包含 Java，请保留所需路径并确认优先级：{dir_list}")
+            },
+            false,
+        ),
         if java_dirs.len() <= 1 {
-            "PATH 未发现多个 Java 目录".into()
+            "doctor.check.multiple-java.ok"
         } else {
-            format!(
-                "以下目录均包含 Java，请保留所需路径并确认优先级：{}",
-                java_dirs
-                    .iter()
-                    .map(|p| p.display().to_string())
-                    .collect::<Vec<_>>()
-                    .join("；")
-            )
+            "doctor.check.multiple-java.many"
         },
-        false,
+        vec![("dirs", dir_list)],
     ));
     #[cfg(target_os = "windows")]
     {
@@ -413,7 +436,11 @@ fn inspect_process(entries: &[PathBuf], shims: &Path, checks: &mut Vec<Check>) {
             value.contains("\\oracle\\java\\javapath")
         });
         let conflict = oracle.is_some_and(|position| shim_pos.is_none_or(|shim| position < shim));
-        checks.push(check("oracle-javapath", !conflict, false, "Oracle javapath 抢占", "若 Oracle\\Java\\javapath 位于 JDeck shims 之前，请在 Windows 环境变量面板手动降低其优先级；自动修复不更改系统级 PATH。".into(), false));
+        checks.push(check_i18n(
+            check("oracle-javapath", !conflict, false, "Oracle javapath 抢占", "若 Oracle\\Java\\javapath 位于 JDeck shims 之前，请在 Windows 环境变量面板手动降低其优先级；自动修复不更改系统级 PATH。".into(), false),
+            "doctor.check.oracle-javapath.detail",
+            vec![],
+        ));
     }
 }
 

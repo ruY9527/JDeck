@@ -15,6 +15,7 @@ export function Processes() {
   const [processes, setProcesses] = useState<JvmProcess[]>([]);
   const [loading, setLoading] = useState(false);
   const [query, setQuery] = useState("");
+  const [jdkFilter, setJdkFilter] = useState<string>("all");
   const [autoRefresh, setAutoRefresh] = useState(false);
   const [expanded, setExpanded] = useState<Set<number>>(new Set());
   const [copied, setCopied] = useState<number | null>(null);
@@ -37,14 +38,23 @@ export function Processes() {
     return () => window.clearInterval(timer);
   }, [autoRefresh, refresh]);
 
+  const jdkOptions = useMemo(() => {
+    const names = new Set<string>();
+    for (const process of processes) {
+      if (process.jdkName) names.add(process.jdkName);
+    }
+    return Array.from(names).sort();
+  }, [processes]);
+
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    if (!needle) return processes;
-    return processes.filter((process) =>
-      [String(process.pid), process.displayName, process.commandLine, process.jdkName ?? "", ...process.ports.map(String)]
-        .some((value) => value.toLowerCase().includes(needle))
-    );
-  }, [processes, query]);
+    return processes.filter((process) => {
+      if (jdkFilter !== "all" && process.jdkName !== jdkFilter) return false;
+      if (!needle) return true;
+      return [String(process.pid), process.displayName, process.commandLine, process.jdkName ?? "", ...process.ports.map(String)]
+        .some((value) => value.toLowerCase().includes(needle));
+    });
+  }, [processes, query, jdkFilter]);
 
   async function copy(text: string, key: number) {
     try {
@@ -114,6 +124,10 @@ export function Processes() {
         <Search className="pointer-events-none absolute left-3 top-2.5 size-4 text-muted-foreground" />
         <input className="field field-search w-full" aria-label={t("processes.search.aria")} placeholder={t("processes.search.placeholder")} value={query} onChange={(event) => setQuery(event.target.value)} />
       </div>
+      {jdkOptions.length > 0 && <div className="mt-3 flex flex-wrap gap-2">
+        <button type="button" className={`badge cursor-pointer ${jdkFilter === "all" ? "bg-primary/15 text-primary" : ""}`} onClick={() => setJdkFilter("all")}>{t("processes.filterAll")}</button>
+        {jdkOptions.map((name) => <button key={name} type="button" className={`badge cursor-pointer ${jdkFilter === name ? "bg-primary/15 text-primary" : ""}`} onClick={() => setJdkFilter(name)}>{name}</button>)}
+      </div>}
       <p className="hint">{t("processes.count", { count: filtered.length })}</p>
     </section>
 

@@ -6,6 +6,24 @@ JDeck 的全部版本演进。格式参考 [Keep a Changelog](https://keepachang
 
 ---
 
+## [0.9.0] - 2026-12-28
+
+> Pre-1.0 Polish：Doctor 100% 双语化收尾、CLI 自动补全与 JDK 安全卸载、进程雷达 JDK 筛选及 `v1.0.0` 验收清单。
+
+### 新增
+
+- **M27 · Doctor 100% 全量双语收尾**
+  - [`doctor.rs`](crates/jdeck-core/src/doctor.rs) 为剩余 `user-path`（Win/Unix）、`shell-java-home`、`java-javac`、`multiple-java`、`oracle-javapath` 补齐 `detail_key` + `params`，并在 `zh-CN.ts` / `en-US.ts` 同步补齐词条。
+- **M28 · CLI 自动补全、JDK 卸载与进程雷达增强**
+  - `jdeck-cli completions <bash|zsh|pwsh>`：零依赖输出补全脚本。
+  - `jdeck-cli jdk rm <id> [--yes]`：复用 `management::remove_jdk`，默认只读预览（`dry_run=true`），删除须显式传 `--yes`。
+  - `Processes.tsx` 新增按命中 JDK 的快捷过滤标签。
+- **M29 · `v1.0.0` 就绪度清单与版本收尾**
+  - 新增 [`plan/V0_9_PLAN.md`](plan/V0_9_PLAN.md) 与 [`plan/V1_0_CHECKLIST.md`](plan/V1_0_CHECKLIST.md)。
+  - 全仓版本（含 `website/src/lib/github.ts`）统一升至 `0.9.0`。
+
+---
+
 ## [0.8.0] - 2026-12-28
 
 > Doctor 100% 双语化、项目卡片感知 `.jdeck.json` 工具链、`jdeck-cli env` / `doctor --json` / `status --disk` 以及官网兜底版本对齐。

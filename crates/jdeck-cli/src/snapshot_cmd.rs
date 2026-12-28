@@ -144,6 +144,40 @@ pub(crate) fn handle_env(arguments: &[String]) -> Result<(), CliError> {
     Ok(())
 }
 
+pub(crate) fn handle_completions(arguments: &[String]) -> Result<(), CliError> {
+    let [shell] = arguments else {
+        return Err(CliError::usage(
+            "Usage: jdeck-cli completions <bash|zsh|pwsh>",
+        ));
+    };
+    const CMDS: &str =
+        "ls list current use local projects maven gradle init ps status env jdk snapshot doctor completions";
+    match shell.as_str() {
+        "bash" => println!(
+            "_jdeck_cli() {{\n  local cur=\"${{COMP_WORDS[COMP_CWORD]}}\"\n  if [[ $COMP_CWORD -eq 1 ]]; then\n    COMPREPLY=( $(compgen -W \"{CMDS}\" -- \"$cur\") )\n  fi\n}}\ncomplete -F _jdeck_cli jdeck-cli"
+        ),
+        "zsh" => println!(
+            "#compdef jdeck-cli\n_jdeck_cli() {{\n  local -a cmds=({CMDS})\n  if (( CURRENT == 2 )); then\n    compadd -a cmds\n  fi\n}}\ncompdef _jdeck_cli jdeck-cli"
+        ),
+        "pwsh" => {
+            let quoted = CMDS
+                .split(' ')
+                .map(|c| format!("'{c}'"))
+                .collect::<Vec<_>>()
+                .join(",");
+            println!(
+                "Register-ArgumentCompleter -Native -CommandName jdeck-cli -ScriptBlock {{\n  param($wordToComplete, $commandAst, $cursorPosition)\n  @({quoted}) | Where-Object {{ $_ -like \"$wordToComplete*\" }} | ForEach-Object {{ [System.Management.Automation.CompletionResult]::new($_, $_, 'ParameterValue', $_) }}\n}}"
+            );
+        }
+        other => {
+            return Err(CliError::usage(format!(
+                "Unknown shell '{other}'. Use bash, zsh or pwsh."
+            )));
+        }
+    }
+    Ok(())
+}
+
 pub(crate) fn handle_init(arguments: &[String]) -> Result<(), CliError> {
     let mut java_version: Option<String> = None;
     let mut maven_version: Option<String> = None;
