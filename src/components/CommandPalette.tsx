@@ -55,6 +55,7 @@ export function CommandPalette({ open, onOpen, onClose, onNavigate }: Props) {
     const result: Command[] = [];
     const activate = async (id: string) => acceptConfig(await api.activate(id));
     const activateMaven = async (id: string) => acceptConfig(await api.activateMaven(id));
+    const activateGradle = async (id: string) => acceptConfig(await api.activateGradle(id));
     for (const jdk of config?.jdks ?? []) {
       result.push({
         id: `jdk:${jdk.id}`,
@@ -71,6 +72,15 @@ export function CommandPalette({ open, onOpen, onClose, onNavigate }: Props) {
         group: t("palette.group.maven"),
         keywords: `${maven.id} ${maven.name}`,
         run: () => activateMaven(maven.id),
+      });
+    }
+    for (const gradle of config?.gradles ?? []) {
+      result.push({
+        id: `gradle:${gradle.id}`,
+        label: t("palette.command.gradle", { version: gradle.version }),
+        group: t("palette.group.gradle"),
+        keywords: `${gradle.id} ${gradle.name}`,
+        run: () => activateGradle(gradle.id),
       });
     }
     for (const preset of mirrorPresets) {

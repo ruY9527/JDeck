@@ -124,12 +124,15 @@ pub struct Runtime {
     updates_running: AtomicU64,
     maven_install: Mutex<SingleRequest>,
     maven_installs_running: AtomicU64,
+    gradle_install: Mutex<SingleRequest>,
+    gradle_installs_running: AtomicU64,
 }
 impl Runtime {
     pub fn active(&self) -> bool {
         self.requests.load(Ordering::Relaxed) > 0
             || self.updates_running.load(Ordering::Relaxed) > 0
             || self.maven_installs_running.load(Ordering::Relaxed) > 0
+            || self.gradle_installs_running.load(Ordering::Relaxed) > 0
             || self
                 .jobs
                 .lock()
@@ -178,6 +181,44 @@ impl Runtime {
             .replace();
         self.maven_installs_running.fetch_add(1, Ordering::Relaxed);
         Ok(cancel)
+    }
+
+    pub fn gradle_install_handle(&self) -> Option<Arc<AtomicBool>> {
+        self.gradle_install
+            .lock()
+            .ok()
+            .and_then(|guard| guard.current.clone())
+    }
+
+    pub fn begin_gradle_install(&self) -> Result<Arc<AtomicBool>, String> {
+        if self.exiting.load(Ordering::Relaxed) {
+            return Err("JDeck is closing".into());
+        }
+        let cancel = self
+            .gradle_install
+            .lock()
+            .map_err(|error| error.to_string())?
+            .replace();
+        self.gradle_installs_running.fetch_add(1, Ordering::Relaxed);
+        Ok(cancel)
+    }
+}
+
+/// Decrements the running counter when a Gradle installation fails or is cancelled.
+pub struct GradleInstallGuard {
+    app: tauri::AppHandle,
+}
+impl GradleInstallGuard {
+    pub fn new(app: tauri::AppHandle) -> Self {
+        Self { app }
+    }
+}
+impl Drop for GradleInstallGuard {
+    fn drop(&mut self) {
+        self.app
+            .state::<Runtime>()
+            .gradle_installs_running
+            .fetch_sub(1, Ordering::Relaxed);
     }
 }
 
@@ -335,6 +376,9 @@ pub fn request_exit(app: &tauri::AppHandle) {
         }
         if let Ok(maven_install) = runtime.maven_install.lock() {
             maven_install.cancel();
+        }
+        if let Ok(gradle_install) = runtime.gradle_install.lock() {
+            gradle_install.cancel();
         }
         for job in jobs.running.values() {
             job.cancel.store(true, Ordering::Relaxed);

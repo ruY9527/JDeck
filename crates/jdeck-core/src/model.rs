@@ -41,6 +41,25 @@ pub struct MavenInstall {
     pub size_bytes: u64,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum GradleSource {
+    Managed,
+    Imported,
+}
+
+/// A locally installed Gradle distribution. `path` is never exported in an
+/// environment snapshot; only version and active state are shared.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct GradleInstall {
+    pub id: String,
+    pub name: String,
+    pub version: String,
+    pub path: PathBuf,
+    pub source: GradleSource,
+    pub size_bytes: u64,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq, Eq)]
 pub struct ProxyConfig {
     pub enabled: bool,
@@ -54,6 +73,9 @@ pub struct Project {
     /// Optional project-level Maven binding. Older configs deserialize to `None`.
     #[serde(default)]
     pub maven_id: Option<String>,
+    /// Optional project-level Gradle binding. Older configs deserialize to `None`.
+    #[serde(default)]
+    pub gradle_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
@@ -155,6 +177,14 @@ pub struct Config {
     pub active_maven_id: Option<String>,
     #[serde(default)]
     pub mavens_dir: Option<PathBuf>,
+    /// Managed/imported Gradle distributions. Deserializes to an empty list for
+    /// every config written by v0.1–v0.4.
+    #[serde(default)]
+    pub gradles: Vec<GradleInstall>,
+    #[serde(default)]
+    pub active_gradle_id: Option<String>,
+    #[serde(default)]
+    pub gradles_dir: Option<PathBuf>,
     #[serde(default)]
     pub projects: Vec<Project>,
     #[serde(default)]
@@ -193,6 +223,9 @@ impl Config {
             mavens: vec![],
             active_maven_id: None,
             mavens_dir: None,
+            gradles: vec![],
+            active_gradle_id: None,
+            gradles_dir: None,
             projects: vec![],
             theme: Theme::System,
             language: Language::System,
@@ -270,6 +303,39 @@ impl Config {
                 return Err(Error::Invalid("mavens_dir must be an absolute path".into()));
             }
         }
+        let mut gradle_ids = HashSet::new();
+        let mut gradle_paths = HashSet::new();
+        for gradle in &self.gradles {
+            if gradle.id.is_empty()
+                || !gradle_ids.insert(gradle.id.clone())
+                || !gradle_paths.insert(platform_path_key(&gradle.path))
+            {
+                return Err(Error::Invalid(
+                    "Empty/duplicate Gradle ID or duplicate path".into(),
+                ));
+            }
+            if !gradle.path.is_absolute() || gradle.version.is_empty() {
+                return Err(Error::Invalid(
+                    "Gradle requires an absolute path and a version".into(),
+                ));
+            }
+        }
+        if self
+            .active_gradle_id
+            .as_ref()
+            .is_some_and(|id| !gradle_ids.contains(id))
+        {
+            return Err(Error::Invalid(
+                "active_gradle_id references an unknown Gradle".into(),
+            ));
+        }
+        if let Some(directory) = &self.gradles_dir {
+            if !directory.is_absolute() {
+                return Err(Error::Invalid(
+                    "gradles_dir must be an absolute path".into(),
+                ));
+            }
+        }
         for project in &self.projects {
             if !project.path.is_absolute() || !ids.contains(&project.jdk_id) {
                 return Err(Error::Invalid(
@@ -283,6 +349,15 @@ impl Config {
             {
                 return Err(Error::Invalid(
                     "Project binding references an unknown Maven".into(),
+                ));
+            }
+            if project
+                .gradle_id
+                .as_ref()
+                .is_some_and(|id| !gradle_ids.contains(id))
+            {
+                return Err(Error::Invalid(
+                    "Project binding references an unknown Gradle".into(),
                 ));
             }
         }
@@ -426,6 +501,7 @@ mod tests {
             path: home.join("repo"),
             jdk_id: "jdk".into(),
             maven_id: Some(maven.id.clone()),
+            gradle_id: None,
         };
         config.jdks.push(Jdk {
             id: "jdk".into(),

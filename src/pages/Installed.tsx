@@ -11,12 +11,23 @@ export function Installed() {
   const { t } = useI18n();
   const [path, setPath] = useState("");
   const [copied, setCopied] = useState(false);
+  const [copiedVsCode, setCopiedVsCode] = useState(false);
   const [verification, setVerification] = useState("");
   const [deleting, setDeleting] = useState<Jdk | null>(null);
   const jdks = config?.jdks ?? [];
   const active = jdks.find((jdk) => jdk.id === config?.global_jdk_id);
-  useEffect(() => { setVerification(""); setCopied(false); }, [active?.id]);
+  useEffect(() => { setVerification(""); setCopied(false); setCopiedVsCode(false); }, [active?.id]);
   const copy = async () => { if (!active) return; try { await navigator.clipboard.writeText(active.path); setCopied(true); window.setTimeout(() => setCopied(false), 1800); } catch (error) { setError(String(error)); } };
+  const copyVsCode = async () => {
+    const runtimes = jdks.map((jdk) => ({
+      name: jdk.major_version === 8 ? "JavaSE-1.8" : `JavaSE-${jdk.major_version}`,
+      path: jdk.path,
+      default: jdk.id === active?.id,
+    }));
+    const snippet = JSON.stringify({ "java.configuration.runtimes": runtimes }, null, 2);
+    try { await navigator.clipboard.writeText(snippet); setCopiedVsCode(true); window.setTimeout(() => setCopiedVsCode(false), 1800); }
+    catch (error) { setError(String(error)); }
+  };
   return <div>
     {config?.current_link_warning && <div role="status" className="mb-5 flex gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm"><AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600" /><p className="leading-6">{t("installed.current.warning")}</p></div>}
     <header className="page-header">
@@ -37,8 +48,9 @@ export function Installed() {
       </div>
       {active && <>
         <p className="mt-4 break-all font-mono text-xs text-muted-foreground">{active.path}</p>
-        <div className="mt-4 flex gap-2">
+        <div className="mt-4 flex flex-wrap gap-2">
           <Button variant="outline" size="sm" onClick={() => void copy()}>{copied ? <Check /> : <Copy />}{copied ? t("installed.current.copied") : t("installed.current.copy")}</Button>
+          <Button variant="outline" size="sm" onClick={() => void copyVsCode()}>{copiedVsCode ? <Check /> : <Copy />}{copiedVsCode ? t("installed.current.copiedVsCode") : t("installed.current.copyVsCode")}</Button>
           <Button variant="outline" size="sm" disabled={busy} onClick={async () => { const result = await verifyJava(); if (result) setVerification(result); }}><Play />{t("installed.current.verify")}</Button>
         </div>
       </>}

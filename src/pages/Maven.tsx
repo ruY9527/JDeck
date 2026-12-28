@@ -4,7 +4,7 @@ import { ArchiveRestore, Check, Cloud, Database, Download, FolderOpen, Plus, Ref
 import { Button } from "@/components/ui/button";
 import { useI18n, type MessageKey } from "@/i18n";
 import { api } from "@/lib/ipc";
-import type { MavenBackup, MavenCatalogEntry, MavenInstall, MavenProgress, MavenStatus, MirrorPreset } from "@/lib/types";
+import type { MavenBackup, MavenCatalogEntry, MavenInstall, MavenProgress, MavenStaleReport, MavenStatus, MirrorPreset } from "@/lib/types";
 import { useDeck } from "@/stores/deck";
 
 const presets: { id: Exclude<MirrorPreset, "custom">; name: MessageKey; description: MessageKey }[] = [
@@ -44,6 +44,7 @@ export function MavenPanel() {
   const [installing, setInstalling] = useState<MavenProgress | null>(null);
   const [showInstall, setShowInstall] = useState(false);
   const [useMirror, setUseMirror] = useState(false);
+  const [stale, setStale] = useState<MavenStaleReport | null>(null);
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -169,6 +170,32 @@ export function MavenPanel() {
     finally { setInstalling(null); setPending(null); }
   };
 
+  const scanStale = async () => {
+    if (pending) return;
+    setPending("stale-scan");
+    setError(null);
+    setNotice(null);
+    try {
+      setStale(await api.scanMavenStaleFiles());
+    } catch (cause) { setError(String(cause)); }
+    finally { setPending(null); }
+  };
+
+  const cleanStale = async () => {
+    if (pending || !stale || stale.file_count === 0) return;
+    if (!window.confirm(t("maven.stale.confirm", { count: stale.file_count }))) return;
+    setPending("stale-clean");
+    setError(null);
+    setNotice(null);
+    try {
+      const cleaned = await api.cleanMavenStaleFiles();
+      setNotice(t("maven.stale.cleaned", { count: cleaned.file_count, size: formatSize(cleaned.total_bytes, t("common.unknown")) }));
+      setStale(null);
+      await refresh();
+    } catch (cause) { setError(String(cause)); }
+    finally { setPending(null); }
+  };
+
   const disabled = pending !== null;
 
   return (
@@ -280,6 +307,15 @@ export function MavenPanel() {
           <p className="mt-3 text-sm text-foreground">{t("maven.repository.actual", { path: status.local_repository })}</p>
           <p className="mt-1 text-sm text-foreground">{t("maven.repository.size", { size: formatSize(status.local_repository_size, t("common.unknown")) })}</p>
           {status.local_repository_error && <p className="mt-2 text-xs text-amber-700">{status.local_repository_error}</p>}
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <Button size="sm" variant="outline" onClick={() => void scanStale()} disabled={disabled}>{t("maven.stale.scan")}</Button>
+            {stale && stale.file_count > 0 && <Button size="sm" variant="outline" onClick={() => void cleanStale()} disabled={disabled}>{t("maven.stale.clean", { count: stale.file_count })}</Button>}
+          </div>
+          {stale && <p className="mt-2 text-xs text-muted-foreground">
+            {stale.file_count > 0
+              ? t("maven.stale.summary", { count: stale.file_count, size: formatSize(stale.total_bytes, t("common.unknown")) })
+              : t("maven.stale.empty")}
+          </p>}
         </section>
 
         <section className="panel p-5">

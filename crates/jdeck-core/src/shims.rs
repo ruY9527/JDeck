@@ -2,7 +2,7 @@ use crate::{
     config::ConfigStore,
     environment::{self, EnvironmentReceipt},
     model::Config,
-    selection::{JAVA_TOOLS, SHIM_TOOLS},
+    selection::{JAVA_TOOLS, SHIM_TOOLS, V04_SHIM_TOOLS},
     Error, Result,
 };
 use fs2::FileExt;
@@ -79,6 +79,15 @@ fn legacy_tools() -> Vec<String> {
         .collect()
 }
 
+/// Manifests written before Gradle support (v0.4) listed 14 tools; accepting
+/// them lets `deploy` perform a seamless in-place upgrade.
+fn v04_tools() -> Vec<String> {
+    V04_SHIM_TOOLS
+        .iter()
+        .map(|name| executable_name(name))
+        .collect()
+}
+
 fn validate_shim_directory(directory: &Path) -> Result<()> {
     if fs::read_link(directory).is_ok() {
         return Err(Error::Invalid(
@@ -88,7 +97,9 @@ fn validate_shim_directory(directory: &Path) -> Result<()> {
     let manifest: Manifest =
         serde_json::from_slice(&fs::read(directory.join(".jdeck-shims.json"))?)?;
     if manifest.schema_version != 1
-        || (manifest.tools != tools() && manifest.tools != legacy_tools())
+        || (manifest.tools != tools()
+            && manifest.tools != v04_tools()
+            && manifest.tools != legacy_tools())
     {
         return Err(Error::Invalid(
             "Unrecognized shim deployment manifest".into(),

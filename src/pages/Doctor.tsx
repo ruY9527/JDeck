@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, CheckCircle2, CircleX, LoaderCircle, RefreshCw, RotateCcw, Wrench } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { useI18n } from "@/i18n";
+import { useI18n, type MessageKey } from "@/i18n";
 import { api } from "@/lib/ipc";
 import type { DoctorReport } from "@/lib/types";
 import { useDeck } from "@/stores/deck";
@@ -31,7 +31,7 @@ export function Doctor() {
       return <article key={check.id} className="panel">
         <div className="flex items-start gap-3">
           <Icon className={`mt-0.5 size-5 shrink-0 ${check.status === "passed" ? "text-emerald-600" : check.status === "warning" ? "text-amber-600" : "text-destructive"}`} />
-          <div className="min-w-0 flex-1"><h2>{check.title}</h2><p className="mt-2 break-words text-xs leading-6 text-muted-foreground">{check.detail}</p></div>
+          <div className="min-w-0 flex-1"><h2>{check.title_key ? t(check.title_key as MessageKey, check.params) : check.title}</h2><p className="mt-2 break-words text-xs leading-6 text-muted-foreground">{check.detail_key ? t(check.detail_key as MessageKey, check.params) : check.detail}</p></div>
           {check.can_fix && <Button size="sm" variant="outline" disabled={busy} onClick={() => void fix(check.id)}><Wrench />{t("doctor.fix")}</Button>}
         </div>
       </article>;

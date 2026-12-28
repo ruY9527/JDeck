@@ -19,6 +19,8 @@ pub struct ProjectInspection {
     pub recommended_major: Option<u32>,
     pub recommendation_source: Option<String>,
     pub existing_version_file: Option<String>,
+    #[serde(default)]
+    pub wrapper_hint: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
@@ -234,6 +236,7 @@ pub fn inspect_project(dir: impl AsRef<Path>) -> Result<ProjectInspection> {
     let (recommended_major, recommendation_source) = build_recommendation
         .or(local_recommendation)
         .map_or((None, None), |(major, source)| (Some(major), Some(source)));
+    let wrapper_hint = detect_wrapper(&path);
     Ok(ProjectInspection {
         name: path
             .file_name()
@@ -250,7 +253,54 @@ pub fn inspect_project(dir: impl AsRef<Path>) -> Result<ProjectInspection> {
         recommended_major,
         recommendation_source,
         existing_version_file,
+        wrapper_hint,
     })
+}
+
+fn detect_wrapper(project: &Path) -> Option<String> {
+    let gradle_props = project.join("gradle/wrapper/gradle-wrapper.properties");
+    if gradle_props.is_file() {
+        if let Ok(text) = fs::read_to_string(&gradle_props) {
+            for line in text.lines() {
+                let line = line.trim();
+                if let Some(url) = line.strip_prefix("distributionUrl=") {
+                    if let Some(pos) = url.find("gradle-") {
+                        let rest = &url[pos + 7..];
+                        let version: String = rest
+                            .chars()
+                            .take_while(|c| c.is_ascii_digit() || *c == '.')
+                            .collect();
+                        if !version.is_empty() {
+                            return Some(format!("gradlew {version}"));
+                        }
+                    }
+                }
+            }
+        }
+        return Some("gradlew".into());
+    }
+    let maven_props = project.join(".mvn/wrapper/maven-wrapper.properties");
+    if maven_props.is_file() {
+        if let Ok(text) = fs::read_to_string(&maven_props) {
+            for line in text.lines() {
+                let line = line.trim();
+                if let Some(url) = line.strip_prefix("distributionUrl=") {
+                    if let Some(pos) = url.find("apache-maven-") {
+                        let rest = &url[pos + 13..];
+                        let version: String = rest
+                            .chars()
+                            .take_while(|c| c.is_ascii_digit() || *c == '.')
+                            .collect();
+                        if !version.is_empty() {
+                            return Some(format!("mvnw {version}"));
+                        }
+                    }
+                }
+            }
+        }
+        return Some("mvnw".into());
+    }
+    None
 }
 
 pub fn list_projects(store: &ConfigStore) -> Result<Vec<ProjectListItem>> {
@@ -358,6 +408,9 @@ pub fn bind_project(
             maven_id: previous
                 .as_ref()
                 .and_then(|project| project.maven_id.clone()),
+            gradle_id: previous
+                .as_ref()
+                .and_then(|project| project.gradle_id.clone()),
         });
         config.projects.sort_by(|a, b| a.path.cmp(&b.path));
         Ok(())
@@ -413,6 +466,38 @@ pub fn bind_project_maven(
             .find(|project| same_path(&project.path, &path))
             .ok_or_else(|| Error::Invalid("Bind a JDK to this project first".into()))?;
         project.maven_id = maven_id.map(ToOwned::to_owned);
+        Ok(())
+    })
+}
+
+/// Bind or clear the optional project-level Gradle override for an already bound project.
+pub fn bind_project_gradle(
+    store: &ConfigStore,
+    path: impl AsRef<Path>,
+    gradle_id: Option<&str>,
+) -> Result<Config> {
+    let path = checked_directory(path.as_ref())?;
+    let config = store.load()?;
+    if let Some(id) = gradle_id {
+        let gradle = config
+            .gradles
+            .iter()
+            .find(|gradle| gradle.id == id)
+            .ok_or_else(|| Error::Invalid(format!("Unknown Gradle ID: {id}")))?;
+        if !gradle.path.is_dir() {
+            return Err(Error::Invalid(format!(
+                "Gradle directory is missing: {}",
+                gradle.path.display()
+            )));
+        }
+    }
+    store.update(|config| {
+        let project = config
+            .projects
+            .iter_mut()
+            .find(|project| same_path(&project.path, &path))
+            .ok_or_else(|| Error::Invalid("Bind a JDK to this project first".into()))?;
+        project.gradle_id = gradle_id.map(ToOwned::to_owned);
         Ok(())
     })
 }
@@ -713,5 +798,24 @@ mod tests {
         // Clearing the Maven binding returns it to global fallback.
         let cleared = bind_project_maven(&store, &project, None).unwrap();
         assert_eq!(cleared.projects[0].maven_id, None);
+    }
+
+    #[test]
+    fn wrapper_hint_is_detected_for_gradle_and_maven_projects() {
+        let (temp, _, _) = fixture();
+        let gradle_proj = temp.path().join("gproj");
+        fs::create_dir_all(gradle_proj.join("gradle/wrapper")).unwrap();
+        fs::write(
+            gradle_proj.join("gradle/wrapper/gradle-wrapper.properties"),
+            "distributionUrl=https\\://services.gradle.org/distributions/gradle-8.10.2-bin.zip\n",
+        )
+        .unwrap();
+        assert_eq!(
+            inspect_project(&gradle_proj)
+                .unwrap()
+                .wrapper_hint
+                .as_deref(),
+            Some("gradlew 8.10.2")
+        );
     }
 }

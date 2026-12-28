@@ -256,6 +256,10 @@ pub fn parse_snapshot(bytes: &[u8]) -> Result<Snapshot> {
     Ok(snapshot)
 }
 
+pub fn to_pretty_json(snapshot: &Snapshot) -> Result<String> {
+    Ok(serde_json::to_string_pretty(snapshot)?)
+}
+
 fn item(
     kind: &str,
     key: impl Into<String>,

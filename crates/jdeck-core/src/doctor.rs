@@ -6,7 +6,10 @@ use crate::{
     Error, Result,
 };
 use serde::Serialize;
-use std::path::{Path, PathBuf};
+use std::{
+    collections::BTreeMap,
+    path::{Path, PathBuf},
+};
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -22,6 +25,12 @@ pub struct Check {
     pub title: String,
     pub detail: String,
     pub can_fix: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub title_key: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub detail_key: Option<String>,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub params: BTreeMap<String, String>,
 }
 #[derive(Debug, Serialize)]
 pub struct Report {
@@ -42,6 +51,9 @@ fn check(id: &str, okay: bool, severe: bool, title: &str, detail: String, can_fi
         title: title.into(),
         detail,
         can_fix: !okay && can_fix,
+        title_key: Some(format!("doctor.check.{id}.title")),
+        detail_key: None,
+        params: BTreeMap::new(),
     }
 }
 fn same_path(a: &Path, b: &Path) -> bool {
@@ -153,6 +165,36 @@ pub fn diagnose(store: &ConfigStore, profile: &Path) -> Result<Report> {
             .map(|p| p.display().to_string())
             .collect::<Vec<_>>()
             .join("；"),
+        false,
+    ));
+    let mvn = resolved(&entries, "mvn");
+    checks.push(check(
+        "mvn-shim",
+        mvn.as_ref()
+            .is_some_and(|p| p.parent().is_some_and(|parent| same_path(parent, &shims))),
+        false,
+        "Maven 启动器命中",
+        mvn.as_ref()
+            .map(|p| format!("mvn：{}", p.display()))
+            .unwrap_or_else(|| {
+                "PATH 中未找到 mvn；启用 Maven 版本后将自动通过 JDeck shims 提供。".into()
+            }),
+        false,
+    ));
+    let gradle = resolved(&entries, "gradle");
+    checks.push(check(
+        "gradle-shim",
+        gradle
+            .as_ref()
+            .is_some_and(|p| p.parent().is_some_and(|parent| same_path(parent, &shims))),
+        false,
+        "Gradle 启动器命中",
+        gradle
+            .as_ref()
+            .map(|p| format!("gradle：{}", p.display()))
+            .unwrap_or_else(|| {
+                "PATH 中未找到 gradle；启用 Gradle 版本后将自动通过 JDeck shims 提供。".into()
+            }),
         false,
     ));
     let score = if checks.is_empty() {

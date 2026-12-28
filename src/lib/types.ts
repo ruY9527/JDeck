@@ -33,6 +33,41 @@ export interface MavenProgress {
   total: number | null;
   speed: number;
 }
+export interface MavenStaleReport {
+  repository: string;
+  file_count: number;
+  total_bytes: number;
+  sample_paths: string[];
+}
+
+export interface GradleInstall {
+  id: string;
+  name: string;
+  version: string;
+  path: string;
+  source: "managed" | "imported";
+  size_bytes: number;
+}
+export interface GradleCatalogEntry {
+  version: string;
+  archive: string;
+  official_url: string;
+  mirror_url: string;
+  checksum_url: string;
+  mirror_checksum_url: string;
+  sha256: string | null;
+}
+export interface GradleProgress {
+  stage: string;
+  bytes: number;
+  total: number | null;
+  speed: number;
+}
+export interface GradleCacheDir {
+  name: string;
+  path: string;
+  size_bytes: number;
+}
 
 export interface ProjectInspection {
   path: string;
@@ -41,9 +76,10 @@ export interface ProjectInspection {
   recommended_major: number | null;
   recommendation_source: string | null;
   existing_version_file: string | null;
+  wrapper_hint?: string | null;
 }
 export interface ProjectListItem {
-  binding: { path: string; jdk_id: string; maven_id: string | null };
+  binding: { path: string; jdk_id: string; maven_id: string | null; gradle_id: string | null };
   inspection: ProjectInspection | null;
   directory_exists: boolean;
   bound_jdk: Jdk | null;
@@ -58,10 +94,13 @@ export interface Config {
   sync_system_java_home: boolean;
   proxy: { enabled: boolean; url: string };
   jdks: Jdk[];
-  projects: { path: string; jdk_id: string; maven_id: string | null }[];
+  projects: { path: string; jdk_id: string; maven_id: string | null; gradle_id: string | null }[];
   mavens: MavenInstall[];
   active_maven_id: string | null;
   mavens_dir: string | null;
+  gradles: GradleInstall[];
+  active_gradle_id: string | null;
+  gradles_dir: string | null;
   theme: "system" | "light" | "dark";
   language: "system" | "zh-CN" | "en-US";
   close_to_tray: boolean;
@@ -173,5 +212,14 @@ export interface SnapshotApplyResult {
   skipped: string[];
   config: Config;
 }
-export interface DoctorCheck { id: string; status: "passed" | "warning" | "error"; title: string; detail: string; can_fix: boolean }
+export interface DoctorCheck {
+  id: string;
+  status: "passed" | "warning" | "error";
+  title: string;
+  detail: string;
+  can_fix: boolean;
+  title_key?: string;
+  detail_key?: string;
+  params?: Record<string, string>;
+}
 export interface DoctorReport { score: number; checks: DoctorCheck[]; backups: string[] }

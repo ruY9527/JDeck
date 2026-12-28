@@ -75,6 +75,37 @@ fn run_maven(arguments: impl Iterator<Item = OsString>, config: &Config) -> Resu
     finish(command)
 }
 
+/// Resolve Gradle with `JDECK_GRADLE_VERSION` > project binding > active Gradle,
+/// inject `GRADLE_HOME` plus the resolved `JAVA_HOME`, and forward arguments,
+/// standard streams and exit code unchanged.
+fn run_gradle(arguments: impl Iterator<Item = OsString>, config: &Config) -> Result<i32> {
+    let cwd = env::current_dir()?;
+    let gradle =
+        selection::resolve_gradle(config, &cwd, env::var_os("JDECK_GRADLE_VERSION").as_deref())?;
+    let java = selection::resolve(config, &cwd, env::var_os("JDECK_JAVA_VERSION").as_deref())?;
+    let home = &gradle.path;
+    #[cfg(target_os = "windows")]
+    let script = home.join("bin").join("gradle.bat");
+    #[cfg(not(target_os = "windows"))]
+    let script = home.join("bin").join("gradle");
+    if !script.is_file() {
+        return Err(Error::Invalid(format!(
+            "Gradle '{}' does not provide a launcher: {}",
+            gradle.id,
+            script.display()
+        )));
+    }
+    let mut command = Command::new(&script);
+    command
+        .args(arguments)
+        .env("GRADLE_HOME", home)
+        .env("JAVA_HOME", &java.jdk.path)
+        .stdin(Stdio::inherit())
+        .stdout(Stdio::inherit())
+        .stderr(Stdio::inherit());
+    finish(command)
+}
+
 fn finish(mut command: Command) -> Result<i32> {
     #[cfg(unix)]
     {
@@ -98,6 +129,8 @@ fn run() -> Result<i32> {
     let config = selection::load_config(&home)?;
     if tool == "mvn" {
         run_maven(arguments, &config)
+    } else if tool == "gradle" {
+        run_gradle(arguments, &config)
     } else {
         run_java(tool, arguments, &config)
     }

@@ -78,6 +78,13 @@ export function Projects() {
     catch (reason) { setError(String(reason)); }
     finally { setPending(null); }
   }
+  async function bindGradle(path: string, gradleId: string) {
+    if (disabled) return;
+    setPending(path); setError(null);
+    try { await finish(await api.bindProjectGradle(path, gradleId || null)); }
+    catch (reason) { setError(String(reason)); }
+    finally { setPending(null); }
+  }
   async function unbind(path: string) {
     if (disabled) return;
     setPending(path); setError(null);
@@ -147,6 +154,7 @@ export function Projects() {
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="break-all">{name}</h2>
               <span className="badge">{item.inspection ? t(buildLabels[item.inspection.build_system]) : t("projects.card.unavailable")}</span>
+              {item.inspection?.wrapper_hint && <span className="badge">{t("projects.card.wrapper", { hint: item.inspection.wrapper_hint })}</span>}
               <span className={`badge ${item.recommendation_status === "mismatch" || item.recommendation_status === "missing_jdk" || !item.directory_exists ? "text-destructive" : ""}`}>{t(statusKey(item))}</span>
             </div>
             <p className="mt-2 break-all text-xs text-muted-foreground">{item.binding.path}</p>
@@ -163,10 +171,15 @@ export function Projects() {
             {!item.bound_jdk && <option value={item.binding.jdk_id}>{t("projects.card.missingBinding", { id: item.binding.jdk_id })}</option>}
             {config?.jdks.map((jdk) => <option key={jdk.id} value={jdk.id}>{jdk.version} · {jdk.vendor}</option>)}
           </select>
-          {(!!config?.mavens.length || !!item.binding.maven_id) && <select aria-label={t("projects.card.mavenAria", { name })} className="field min-w-0 sm:w-48" value={item.binding.maven_id ?? ""} disabled={disabled || !item.directory_exists} onChange={(event) => void bindMaven(item.binding.path, event.target.value)}>
+          {(!!config?.mavens.length || !!item.binding.maven_id) && <select aria-label={t("projects.card.mavenAria", { name })} className="field min-w-0 sm:w-44" value={item.binding.maven_id ?? ""} disabled={disabled || !item.directory_exists} onChange={(event) => void bindMaven(item.binding.path, event.target.value)}>
             <option value="">{t("projects.card.mavenGlobal")}</option>
             {item.binding.maven_id && !config?.mavens.some((maven) => maven.id === item.binding.maven_id) && <option value={item.binding.maven_id}>{t("projects.card.missingBinding", { id: item.binding.maven_id })}</option>}
             {config?.mavens.map((maven) => <option key={maven.id} value={maven.id}>Maven {maven.version}</option>)}
+          </select>}
+          {(!!config?.gradles.length || !!item.binding.gradle_id) && <select aria-label={t("projects.card.gradleAria", { name })} className="field min-w-0 sm:w-44" value={item.binding.gradle_id ?? ""} disabled={disabled || !item.directory_exists} onChange={(event) => void bindGradle(item.binding.path, event.target.value)}>
+            <option value="">{t("projects.card.gradleGlobal")}</option>
+            {item.binding.gradle_id && !config?.gradles.some((gradle) => gradle.id === item.binding.gradle_id) && <option value={item.binding.gradle_id}>{t("projects.card.missingBinding", { id: item.binding.gradle_id })}</option>}
+            {config?.gradles.map((gradle) => <option key={gradle.id} value={gradle.id}>Gradle {gradle.version}</option>)}
           </select>}
           <Button variant="outline" disabled={disabled || !recommendedJdk || item.bound_jdk?.major_version === recommended} onClick={() => recommendedJdk && void bind(item.binding.path, recommendedJdk.id)}><WandSparkles />{t("projects.card.align")}</Button>
           <Button variant="outline" disabled={disabled} onClick={() => void unbind(item.binding.path)}><Unlink />{pending === item.binding.path ? t("projects.card.working") : t("projects.card.unbind")}</Button>

@@ -2,7 +2,7 @@
 #[cfg(target_os = "windows")]
 use crate::model::platform_path_key;
 use crate::{
-    model::{Config, Jdk, MavenInstall},
+    model::{Config, GradleInstall, Jdk, MavenInstall},
     Error, Result,
 };
 use serde::Deserialize;
@@ -18,10 +18,16 @@ pub const JAVA_TOOLS: [&str; 13] = [
     "keytool", "jlink", "jpackage",
 ];
 
-/// Tools deployed by the JDeck shim. `mvn` is appended so an existing
-/// deployment (whose manifest lists only JAVA_TOOLS) can be recognised and
-/// upgraded in place without touching unknown files.
-pub const SHIM_TOOLS: [&str; 14] = [
+/// Tools deployed by the JDeck shim. `mvn` and `gradle` are appended so
+/// existing deployments (whose manifest lists only JAVA_TOOLS or JAVA_TOOLS +
+/// mvn) can be recognised and upgraded in place without touching unknown files.
+pub const SHIM_TOOLS: [&str; 15] = [
+    "java", "javac", "jar", "javadoc", "javap", "jshell", "jps", "jstack", "jmap", "jstat",
+    "keytool", "jlink", "jpackage", "mvn", "gradle",
+];
+
+/// Manifest compatibility list for v0.4 deployments (before `gradle` was added).
+pub const V04_SHIM_TOOLS: [&str; 14] = [
     "java", "javac", "jar", "javadoc", "javap", "jshell", "jps", "jstack", "jmap", "jstat",
     "keytool", "jlink", "jpackage", "mvn",
 ];
@@ -187,6 +193,52 @@ pub fn select_maven<'a>(config: &'a Config, selector: &str) -> Result<&'a MavenI
         .ok_or_else(|| Error::Invalid(format!("No installed Maven matches '{selector}'")))
 }
 
+/// Resolve a Gradle distribution with the documented precedence:
+/// `JDECK_GRADLE_VERSION` > containing project binding > global active Gradle.
+pub fn resolve_gradle<'a>(
+    config: &'a Config,
+    cwd: &Path,
+    environment: Option<&OsStr>,
+) -> Result<&'a GradleInstall> {
+    if let Some(value) = environment {
+        let selector = value
+            .to_str()
+            .ok_or_else(|| Error::Invalid("JDECK_GRADLE_VERSION is not valid Unicode".into()))?;
+        return select_gradle(config, selector);
+    }
+    let cwd = cwd.canonicalize()?;
+    if let Some(project) = config
+        .projects
+        .iter()
+        .filter(|project| contains_path(&project.path, &cwd))
+        .max_by_key(|project| project.path.components().count())
+    {
+        if let Some(id) = project.gradle_id.as_deref() {
+            return select_gradle(config, id);
+        }
+    }
+    let active = config.active_gradle_id.as_deref().ok_or_else(|| {
+        Error::Invalid("No active Gradle selected; select a Gradle in JDeck first".into())
+    })?;
+    select_gradle(config, active)
+}
+
+fn gradle_matches(gradle: &GradleInstall, selector: &str) -> bool {
+    gradle.id == selector || gradle.version == selector
+}
+
+pub fn select_gradle<'a>(config: &'a Config, selector: &str) -> Result<&'a GradleInstall> {
+    let selector = selector.trim();
+    if selector.is_empty() {
+        return Err(Error::Invalid("Gradle selector is empty".into()));
+    }
+    config
+        .gradles
+        .iter()
+        .find(|gradle| gradle_matches(gradle, selector))
+        .ok_or_else(|| Error::Invalid(format!("No installed Gradle matches '{selector}'")))
+}
+
 pub fn select_jdk<'a>(config: &'a Config, selector: &str) -> Result<&'a Jdk> {
     selected(config, selector, SelectionSource::Global).map(|selection| selection.jdk)
 }
@@ -349,6 +401,7 @@ mod tests {
             path: temp.path().join("repo"),
             jdk_id: "jdk17".into(),
             maven_id: None,
+            gradle_id: None,
         });
         assert_eq!(resolve(&config, &cwd, None).unwrap().jdk.id, "jdk17");
         fs::write(temp.path().join("repo/.java-version"), "21\n").unwrap();
@@ -374,11 +427,13 @@ mod tests {
                 path: temp.path().into(),
                 jdk_id: "jdk8".into(),
                 maven_id: None,
+                gradle_id: None,
             },
             Project {
                 path: temp.path().join("repo"),
                 jdk_id: "jdk21".into(),
                 maven_id: None,
+                gradle_id: None,
             },
         ];
         assert_eq!(resolve(&config, &cwd, None).unwrap().jdk.id, "jdk21");
@@ -466,6 +521,7 @@ mod tests {
             path: temp.path().join("repo"),
             jdk_id: "jdk8".into(),
             maven_id: Some("maven-3.9.9".into()),
+            gradle_id: None,
         });
         assert_eq!(resolve_maven(&config, &cwd, None).unwrap().version, "3.9.9");
         assert_eq!(
@@ -481,5 +537,50 @@ mod tests {
             "3.9.9"
         );
         assert!(resolve_maven(&config, &cwd, Some(OsStr::new("4.0.0"))).is_err());
+    }
+
+    #[test]
+    fn gradle_precedence_is_environment_then_project_then_global() {
+        let (temp, mut config, cwd) = setup();
+        config.gradles = vec![
+            GradleInstall {
+                id: "gradle-7.6.4".into(),
+                name: "Gradle 7.6.4".into(),
+                version: "7.6.4".into(),
+                path: temp.path().join("gradle-7.6.4"),
+                source: crate::model::GradleSource::Managed,
+                size_bytes: 0,
+            },
+            GradleInstall {
+                id: "gradle-8.10.2".into(),
+                name: "Gradle 8.10.2".into(),
+                version: "8.10.2".into(),
+                path: temp.path().join("gradle-8.10.2"),
+                source: crate::model::GradleSource::Managed,
+                size_bytes: 0,
+            },
+        ];
+        config.active_gradle_id = Some("gradle-7.6.4".into());
+        assert_eq!(
+            resolve_gradle(&config, &cwd, None).unwrap().version,
+            "7.6.4"
+        );
+        config.projects.push(Project {
+            path: temp.path().join("repo"),
+            jdk_id: "jdk8".into(),
+            maven_id: None,
+            gradle_id: Some("gradle-8.10.2".into()),
+        });
+        assert_eq!(
+            resolve_gradle(&config, &cwd, None).unwrap().version,
+            "8.10.2"
+        );
+        assert_eq!(
+            resolve_gradle(&config, &cwd, Some(OsStr::new("7.6.4")))
+                .unwrap()
+                .version,
+            "7.6.4"
+        );
+        assert!(resolve_gradle(&config, &cwd, Some(OsStr::new("9.9.9"))).is_err());
     }
 }
