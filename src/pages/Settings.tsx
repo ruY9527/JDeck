@@ -177,6 +177,10 @@ export function Settings() {
             <span>{t("snapshot.missingMavenHint", { count: snapshotPreview.missing_mavens.length })}</span>
             <Button type="button" size="sm" variant="outline" onClick={() => setPage("buildtools")}>{t("snapshot.goBuildTools")}</Button>
           </div>}
+          {!!snapshotPreview.missing_gradles?.length && <div className="flex flex-wrap items-center gap-3 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-xs">
+            <span>{t("snapshot.missingGradleHint", { count: snapshotPreview.missing_gradles.length })}</span>
+            <Button type="button" size="sm" variant="outline" onClick={() => setPage("buildtools")}>{t("snapshot.goBuildTools")}</Button>
+          </div>}
           <div className="flex flex-wrap gap-4 text-xs">
             <label className="flex items-center gap-2"><input type="checkbox" checked={snapshotOptions.applyMirrors} onChange={(e) => setSnapshotOptions({ ...snapshotOptions, applyMirrors: e.target.checked })} />{t("snapshot.applyMirrors")}</label>
             <label className="flex items-center gap-2"><input type="checkbox" checked={snapshotOptions.applyPreferences} onChange={(e) => setSnapshotOptions({ ...snapshotOptions, applyPreferences: e.target.checked })} />{t("snapshot.applyPreferences")}</label>
@@ -191,7 +195,7 @@ export function Settings() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="flex items-center gap-2"><Sparkles className="size-4 text-primary" />{t("about.title")}</h2>
-          <p className="mt-1 text-sm text-muted-foreground">{t("about.currentVersion", { version: available?.current_version ?? "0.5.0" })}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{t("about.currentVersion", { version: available?.current_version ?? "0.6.0" })}</p>
         </div>
         <Button type="button" variant="outline" disabled={false} onClick={() => void (checking ? cancel() : check())}>
           {checking ? <LoaderCircle className="animate-spin" /> : <RefreshCw />}{checking ? t("about.cancel") : t("about.check")}

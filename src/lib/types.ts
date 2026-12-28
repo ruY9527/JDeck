@@ -194,7 +194,9 @@ export interface UpdateCheckResult {
   recommended_asset: string | null;
 }
 
-export interface TerminalStatus { platform: string; shims_dir: string; inherited_java: string | null; inherited_path_ready: boolean; cmd_connect_command: string | null; cmd: CmdStatus; powershell: PowerShellStatus }
+export interface UnixProfileTargetStatus { shell: string; path: string; exists: boolean; installed: boolean; error: string | null }
+export interface UnixStatus { supported: boolean; installed: boolean; targets: UnixProfileTargetStatus[]; receipt_present: boolean; error: string | null }
+export interface TerminalStatus { platform: string; shims_dir: string; inherited_java: string | null; inherited_path_ready: boolean; cmd_connect_command: string | null; cmd: CmdStatus; powershell: PowerShellStatus; unix?: UnixStatus }
 
 export interface CatalogQuery { version: number | null; lts: boolean; distribution: string | null }
 export interface Package { id: string; distribution: string; java_version: string; major_version: number; architecture: string; operating_system: string; archive_type: string; filename: string; size: number; term_of_support: string; free_use_in_production: boolean }
@@ -205,6 +207,7 @@ export interface SnapshotPreview {
   items: { kind: string; key: string; label: string; status: "ready" | "missing" | "pending"; detail: string }[];
   missing_jdks: { major_version: number; vendor: string; version: string; arch: string; is_global: boolean }[];
   missing_mavens: { version: string; is_active: boolean }[];
+  missing_gradles?: { version: string; is_active: boolean }[];
   download_majors: number[];
 }
 export interface SnapshotApplyResult {

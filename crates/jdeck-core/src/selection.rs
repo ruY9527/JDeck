@@ -74,6 +74,10 @@ struct LocalConfig {
     jdk_id: Option<String>,
     #[serde(alias = "version")]
     java_version: Option<String>,
+    maven_id: Option<String>,
+    maven_version: Option<String>,
+    gradle_id: Option<String>,
+    gradle_version: Option<String>,
 }
 
 pub fn load_config(home: &Path) -> Result<Config> {
@@ -114,16 +118,20 @@ pub fn resolve<'a>(
         match fs::read(&path) {
             Ok(bytes) => {
                 let local: LocalConfig = serde_json::from_slice(&bytes)?;
-                let value = match (&local.jdk_id, &local.java_version) {
-                    (Some(value), None) | (None, Some(value)) => value,
-                    _ => {
-                        return Err(Error::Invalid(format!(
-                            "{} requires exactly one of jdk_id or java_version",
-                            path.display()
-                        )))
+                match (&local.jdk_id, &local.java_version) {
+                    (Some(value), None) | (None, Some(value)) => {
+                        return selected(config, value, SelectionSource::VersionFile(path));
                     }
-                };
-                return selected(config, value, SelectionSource::VersionFile(path));
+                    (Some(_), Some(_)) => {
+                        return Err(Error::Invalid(format!(
+                            "{} specifies both jdk_id and java_version",
+                            path.display()
+                        )));
+                    }
+                    (None, None) => {
+                        // A .jdeck.json that declares only maven/gradle fields does not override JDK.
+                    }
+                }
             }
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => (),
             Err(e) => return Err(e.into()),
@@ -148,7 +156,7 @@ pub fn resolve<'a>(
 }
 
 /// Resolve a Maven distribution with the documented precedence:
-/// `JDECK_MAVEN_VERSION` > containing project binding > global active Maven.
+/// `JDECK_MAVEN_VERSION` > nearest `.jdeck.json` > containing project binding > global active Maven.
 pub fn resolve_maven<'a>(
     config: &'a Config,
     cwd: &Path,
@@ -161,6 +169,28 @@ pub fn resolve_maven<'a>(
         return select_maven(config, selector);
     }
     let cwd = cwd.canonicalize()?;
+    for directory in cwd.ancestors() {
+        let path = directory.join(".jdeck.json");
+        match fs::read(&path) {
+            Ok(bytes) => {
+                let local: LocalConfig = serde_json::from_slice(&bytes)?;
+                match (&local.maven_id, &local.maven_version) {
+                    (Some(value), None) | (None, Some(value)) => {
+                        return select_maven(config, value);
+                    }
+                    (Some(_), Some(_)) => {
+                        return Err(Error::Invalid(format!(
+                            "{} specifies both maven_id and maven_version",
+                            path.display()
+                        )));
+                    }
+                    (None, None) => (),
+                }
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => (),
+            Err(e) => return Err(e.into()),
+        }
+    }
     if let Some(project) = config
         .projects
         .iter()
@@ -194,7 +224,7 @@ pub fn select_maven<'a>(config: &'a Config, selector: &str) -> Result<&'a MavenI
 }
 
 /// Resolve a Gradle distribution with the documented precedence:
-/// `JDECK_GRADLE_VERSION` > containing project binding > global active Gradle.
+/// `JDECK_GRADLE_VERSION` > nearest `.jdeck.json` > containing project binding > global active Gradle.
 pub fn resolve_gradle<'a>(
     config: &'a Config,
     cwd: &Path,
@@ -207,6 +237,28 @@ pub fn resolve_gradle<'a>(
         return select_gradle(config, selector);
     }
     let cwd = cwd.canonicalize()?;
+    for directory in cwd.ancestors() {
+        let path = directory.join(".jdeck.json");
+        match fs::read(&path) {
+            Ok(bytes) => {
+                let local: LocalConfig = serde_json::from_slice(&bytes)?;
+                match (&local.gradle_id, &local.gradle_version) {
+                    (Some(value), None) | (None, Some(value)) => {
+                        return select_gradle(config, value);
+                    }
+                    (Some(_), Some(_)) => {
+                        return Err(Error::Invalid(format!(
+                            "{} specifies both gradle_id and gradle_version",
+                            path.display()
+                        )));
+                    }
+                    (None, None) => (),
+                }
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => (),
+            Err(e) => return Err(e.into()),
+        }
+    }
     if let Some(project) = config
         .projects
         .iter()
@@ -582,5 +634,62 @@ mod tests {
             "7.6.4"
         );
         assert!(resolve_gradle(&config, &cwd, Some(OsStr::new("9.9.9"))).is_err());
+    }
+
+    #[test]
+    fn jdeck_json_supports_full_toolchain_without_breaking_partial_files() {
+        let (temp, mut config, cwd) = setup();
+        config.mavens = vec![maven("maven-3.9.9", "3.9.9", temp.path())];
+        config.active_maven_id = Some("maven-3.9.9".into());
+        config.gradles = vec![GradleInstall {
+            id: "gradle-8.10.2".into(),
+            name: "Gradle 8.10.2".into(),
+            version: "8.10.2".into(),
+            path: temp.path().join("gradle-8.10.2"),
+            source: crate::model::GradleSource::Managed,
+            size_bytes: 0,
+        }];
+        config.active_gradle_id = Some("gradle-8.10.2".into());
+
+        // Partial .jdeck.json declaring only maven/gradle does not break JDK resolution.
+        fs::write(
+            cwd.join(".jdeck.json"),
+            r#"{"maven_version":"3.9.9","gradle_version":"8.10.2"}"#,
+        )
+        .unwrap();
+        assert_eq!(resolve(&config, &cwd, None).unwrap().jdk.id, "jdk8");
+        assert_eq!(resolve_maven(&config, &cwd, None).unwrap().version, "3.9.9");
+        assert_eq!(
+            resolve_gradle(&config, &cwd, None).unwrap().version,
+            "8.10.2"
+        );
+
+        // Full toolchain file overrides all three.
+        fs::write(
+            cwd.join(".jdeck.json"),
+            r#"{"java_version":"17","maven_version":"3.9.9","gradle_version":"8.10.2"}"#,
+        )
+        .unwrap();
+        assert_eq!(resolve(&config, &cwd, None).unwrap().jdk.id, "jdk17");
+        assert_eq!(resolve_maven(&config, &cwd, None).unwrap().version, "3.9.9");
+        assert_eq!(
+            resolve_gradle(&config, &cwd, None).unwrap().version,
+            "8.10.2"
+        );
+
+        // Conflicting selectors are rejected explicitly.
+        fs::write(
+            cwd.join(".jdeck.json"),
+            r#"{"maven_id":"maven-3.9.9","maven_version":"3.9.9"}"#,
+        )
+        .unwrap();
+        assert!(resolve_maven(&config, &cwd, None).is_err());
+
+        fs::write(
+            cwd.join(".jdeck.json"),
+            r#"{"gradle_id":"gradle-8.10.2","gradle_version":"8.10.2"}"#,
+        )
+        .unwrap();
+        assert!(resolve_gradle(&config, &cwd, None).is_err());
     }
 }

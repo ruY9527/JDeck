@@ -12,12 +12,16 @@ export function Installed() {
   const [path, setPath] = useState("");
   const [copied, setCopied] = useState(false);
   const [copiedVsCode, setCopiedVsCode] = useState(false);
+  const [copiedGradleHome, setCopiedGradleHome] = useState(false);
+  const [copiedExport, setCopiedExport] = useState(false);
   const [verification, setVerification] = useState("");
   const [deleting, setDeleting] = useState<Jdk | null>(null);
   const jdks = config?.jdks ?? [];
   const active = jdks.find((jdk) => jdk.id === config?.global_jdk_id);
-  useEffect(() => { setVerification(""); setCopied(false); setCopiedVsCode(false); }, [active?.id]);
+  useEffect(() => { setVerification(""); setCopied(false); setCopiedVsCode(false); setCopiedGradleHome(false); setCopiedExport(false); }, [active?.id]);
   const copy = async () => { if (!active) return; try { await navigator.clipboard.writeText(active.path); setCopied(true); window.setTimeout(() => setCopied(false), 1800); } catch (error) { setError(String(error)); } };
+  const copyGradleHome = async () => { if (!active) return; try { await navigator.clipboard.writeText(`org.gradle.java.home=${active.path.replace(/\\/g, "/")}`); setCopiedGradleHome(true); window.setTimeout(() => setCopiedGradleHome(false), 1800); } catch (error) { setError(String(error)); } };
+  const copyShellExport = async () => { if (!active) return; try { await navigator.clipboard.writeText(`export JAVA_HOME="${active.path}"`); setCopiedExport(true); window.setTimeout(() => setCopiedExport(false), 1800); } catch (error) { setError(String(error)); } };
   const copyVsCode = async () => {
     const runtimes = jdks.map((jdk) => ({
       name: jdk.major_version === 8 ? "JavaSE-1.8" : `JavaSE-${jdk.major_version}`,
@@ -51,6 +55,8 @@ export function Installed() {
         <div className="mt-4 flex flex-wrap gap-2">
           <Button variant="outline" size="sm" onClick={() => void copy()}>{copied ? <Check /> : <Copy />}{copied ? t("installed.current.copied") : t("installed.current.copy")}</Button>
           <Button variant="outline" size="sm" onClick={() => void copyVsCode()}>{copiedVsCode ? <Check /> : <Copy />}{copiedVsCode ? t("installed.current.copiedVsCode") : t("installed.current.copyVsCode")}</Button>
+          <Button variant="outline" size="sm" onClick={() => void copyGradleHome()}>{copiedGradleHome ? <Check /> : <Copy />}{copiedGradleHome ? t("installed.current.copiedGradleHome") : t("installed.current.copyGradleHome")}</Button>
+          <Button variant="outline" size="sm" onClick={() => void copyShellExport()}>{copiedExport ? <Check /> : <Copy />}{copiedExport ? t("installed.current.copiedShellExport") : t("installed.current.copyShellExport")}</Button>
           <Button variant="outline" size="sm" disabled={busy} onClick={async () => { const result = await verifyJava(); if (result) setVerification(result); }}><Play />{t("installed.current.verify")}</Button>
         </div>
       </>}

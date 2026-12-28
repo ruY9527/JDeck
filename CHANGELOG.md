@@ -6,6 +6,42 @@ JDeck 的全部版本演进。格式参考 [Keep a Changelog](https://keepachang
 
 ---
 
+## [0.6.0] - 2026-12-28
+
+> 全工具链 `.jdeck.json`、环境快照补齐 Gradle、Unix Shell 终端接入与 CLI 镜像/缓存/初始化闭环。
+
+### 新增
+
+- **M18 · 全工具链团队一致性**
+  - `selection.rs` 与 `projects.rs` 扩展 `.jdeck.json` 支持可选 `maven_id` / `maven_version` / `gradle_id` / `gradle_version`，兼容旧版及仅声明部分工具的文件；解析优先级保持 `JDECK_*_VERSION` > 就近 `.jdeck.json` > 项目绑定 > 全局激活，冲突选择器显式报错。
+  - `snapshot.rs` 新增 `SnapshotGradle`（严格脱敏，不含本机路径），`export` / `preview` / `apply` 全流程支持 Gradle 版本比对与就绪项激活；兼容无 `gradles` 字段的旧版快照。Settings 快照卡片新增 Gradle 缺失提示。
+- **M19 · Unix Shell 接入、CLI 闭环与 IDE 助手增强**
+  - 新增 `crates/jdeck-core/src/terminal/unix_profile.rs`，采用托管标记块幂等管理 `~/.zshrc` / `~/.bashrc`，写入前备份并生成 receipt，卸载执行 compare-before-restore，保留块外用户修改并拒绝损坏标记。
+  - `jdeck-cli` 新增 `maven mirror`、`maven cache scan|clean [--yes]`、`gradle mirror`、`gradle cache ls|clean <dir> [--yes]` 与 `init [--jdk] [--maven] [--gradle] [--force]`（共享 `projects::write_jdeck_json`）。
+  - `Installed.tsx` 新增一键复制 `org.gradle.java.home` 属性与 Shell `export JAVA_HOME` 语句。
+- **M20 · 文档与版本债务清偿**
+  - 统一升级全仓版本至 `0.6.0`，补齐 `v0.5.0` 与 `v0.6.0` 的更新日志与 [`plan/V0_6_PLAN.md`](plan/V0_6_PLAN.md)。
+
+### 兼容性与安全
+
+- `config.json` 保持 `schema_version = 1`；未引入任何未缓存的外部 crate 或 npm 依赖。
+- 缓存清理 CLI 默认只读预览（`dry_run=true`），删除必须显式传入 `--yes`。
+- Unix Profile 所有测试均使用隔离临时目录，不触碰真实用户配置。
+
+---
+
+## [0.5.0] - 2026-12-28
+
+> Gradle 多版本热切换、安全缓存治理、诊断全面双语化、CLI 对齐与 VS Code 配置助手。
+
+### 新增
+
+- **M15 · Gradle 多版本管理与 Shim 热切换**：`config.json` 新增 `gradles` / `active_gradle_id` / `gradles_dir` / `Project.gradle_id`（均 `#[serde(default)]`）；`gradle.rs` 支持本地导入、精选目录、HTTPS + SHA-256 安全安装、激活与受保护删除；`SHIM_TOOLS` 新增 `gradle`；CLI 新增 `gradle ls|current|use|local`。
+- **M16 · 安全缓存治理与诊断全面双语化**：`doctor.rs` 增加 `title_key` / `detail_key` / `params` 结构化双语输出；`maven.rs` 支持扫描/清理 `*.lastUpdated` 与 `_remote.repositories` 残留文件；`gradle.rs` 支持列出/安全清理 `caches/` 子目录。
+- **M17 · CLI 对齐与 IDE 配置助手**：`jdeck-cli` 新增 `ps` 与 `snapshot export|preview|apply`；`Installed.tsx` 新增一键复制 `JAVA_HOME` 与 VS Code `java.configuration.runtimes` JSON。
+
+---
+
 ## [0.4.0] - 2026-12-12
 
 > JVM 进程雷达、Maven 多版本热切换、全局命令面板与脱敏环境快照换机。

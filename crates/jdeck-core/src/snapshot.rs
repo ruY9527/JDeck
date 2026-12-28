@@ -38,6 +38,13 @@ pub struct SnapshotMaven {
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
+pub struct SnapshotGradle {
+    pub version: String,
+    pub is_active: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
 pub struct SnapshotMirrors {
     pub maven_preset: String,
     pub gradle_preset: String,
@@ -59,6 +66,8 @@ pub struct Snapshot {
     pub jdeck_version: String,
     pub jdks: Vec<SnapshotJdk>,
     pub mavens: Vec<SnapshotMaven>,
+    #[serde(default)]
+    pub gradles: Vec<SnapshotGradle>,
     pub mirrors: SnapshotMirrors,
     pub preferences: SnapshotPreferences,
 }
@@ -85,6 +94,8 @@ pub struct SnapshotPreview {
     pub items: Vec<PreviewItem>,
     pub missing_jdks: Vec<SnapshotJdk>,
     pub missing_mavens: Vec<SnapshotMaven>,
+    #[serde(default)]
+    pub missing_gradles: Vec<SnapshotGradle>,
     pub download_majors: Vec<u32>,
 }
 
@@ -224,6 +235,14 @@ pub fn export_snapshot(store: &ConfigStore, profile: &Path) -> Result<Snapshot> 
                 is_active: config.active_maven_id.as_deref() == Some(maven.id.as_str()),
             })
             .collect(),
+        gradles: config
+            .gradles
+            .iter()
+            .map(|gradle| SnapshotGradle {
+                version: gradle.version.clone(),
+                is_active: config.active_gradle_id.as_deref() == Some(gradle.id.as_str()),
+            })
+            .collect(),
         mirrors: SnapshotMirrors {
             maven_preset: preset_name(maven_preset).into(),
             gradle_preset: preset_name(gradle_preset).into(),
@@ -288,6 +307,7 @@ pub fn preview_snapshot(
     let mut items = Vec::new();
     let mut missing_jdks = Vec::new();
     let mut missing_mavens = Vec::new();
+    let mut missing_gradles = Vec::new();
     let mut download_majors = Vec::new();
 
     for expected in &snapshot.jdks {
@@ -341,6 +361,30 @@ pub fn preview_snapshot(
         ));
         if !found {
             missing_mavens.push(expected.clone());
+        }
+    }
+    for expected in &snapshot.gradles {
+        let found = config
+            .gradles
+            .iter()
+            .any(|gradle| gradle.version == expected.version);
+        items.push(item(
+            "gradle",
+            format!("gradle-{}", expected.version),
+            format!("Gradle {}", expected.version),
+            if found {
+                PreviewStatus::Ready
+            } else {
+                PreviewStatus::Missing
+            },
+            if found {
+                "installed".to_string()
+            } else {
+                "not installed".to_string()
+            },
+        ));
+        if !found {
+            missing_gradles.push(expected.clone());
         }
     }
     let expected_maven = parse_preset(&snapshot.mirrors.maven_preset)
@@ -406,6 +450,7 @@ pub fn preview_snapshot(
         items,
         missing_jdks,
         missing_mavens,
+        missing_gradles,
         download_majors,
     })
 }
@@ -459,6 +504,7 @@ pub fn apply_snapshot(
         let config = store.load()?;
         let mut global = config.global_jdk_id.clone();
         let mut active_maven = config.active_maven_id.clone();
+        let mut active_gradle = config.active_gradle_id.clone();
         for expected in &snapshot.jdks {
             if let Some(id) = matching_jdk(&config, expected) {
                 if expected.is_global {
@@ -483,6 +529,20 @@ pub fn apply_snapshot(
                 }
             }
         }
+        for expected in &snapshot.gradles {
+            let found = config
+                .gradles
+                .iter()
+                .find(|gradle| gradle.version == expected.version);
+            if expected.is_active {
+                if let Some(found) = found {
+                    active_gradle = Some(found.id.clone());
+                    applied.push(format!("gradle:{}", expected.version));
+                } else {
+                    skipped.push(format!("gradle:{}", expected.version));
+                }
+            }
+        }
         if global != config.global_jdk_id {
             if let Some(id) = global.as_deref() {
                 let activation = crate::shims::activate_for_desktop(store, id, profile)?;
@@ -494,9 +554,10 @@ pub fn apply_snapshot(
                 }
             }
         }
-        if active_maven != config.active_maven_id {
+        if active_maven != config.active_maven_id || active_gradle != config.active_gradle_id {
             store.update(|config| {
                 config.active_maven_id = active_maven;
+                config.active_gradle_id = active_gradle;
                 Ok(())
             })?;
         }
@@ -698,5 +759,47 @@ mod tests {
         assert_eq!(stamp.len(), 20);
         assert!(stamp.ends_with('Z'));
         assert!(stamp.chars().nth(4) == Some('-'));
+    }
+
+    #[test]
+    fn gradle_snapshot_is_sanitized_and_legacy_snapshots_still_parse() {
+        let (_temp, store, profile) = fixture(true);
+        store
+            .update(|config| {
+                config.gradles.push(crate::model::GradleInstall {
+                    id: "gradle-8.10.2".into(),
+                    name: "Private Gradle".into(),
+                    version: "8.10.2".into(),
+                    path: store.home().join("gradles").join("private"),
+                    source: crate::model::GradleSource::Managed,
+                    size_bytes: 99,
+                });
+                config.active_gradle_id = Some("gradle-8.10.2".into());
+                Ok(())
+            })
+            .unwrap();
+        let snapshot = export_snapshot(&store, &profile).unwrap();
+        let text = serde_json::to_string(&snapshot).unwrap();
+        assert!(!text.contains("Private Gradle"));
+        assert!(!text.contains("private"));
+        assert_eq!(snapshot.gradles.len(), 1);
+        assert_eq!(snapshot.gradles[0].version, "8.10.2");
+        assert!(snapshot.gradles[0].is_active);
+
+        // Legacy v0.4/v0.5 snapshot without "gradles" field must deserialize cleanly.
+        let mut value: serde_json::Value = serde_json::to_value(&snapshot).unwrap();
+        value.as_object_mut().unwrap().remove("gradles");
+        let legacy = parse_snapshot(&serde_json::to_vec(&value).unwrap()).unwrap();
+        assert!(legacy.gradles.is_empty());
+
+        // Preview reports missing Gradle versions.
+        let mut with_missing = snapshot;
+        with_missing.gradles.push(SnapshotGradle {
+            version: "9.0.0".into(),
+            is_active: false,
+        });
+        let preview = preview_snapshot(&store, &profile, &with_missing).unwrap();
+        assert_eq!(preview.missing_gradles.len(), 1);
+        assert_eq!(preview.missing_gradles[0].version, "9.0.0");
     }
 }

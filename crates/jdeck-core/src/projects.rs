@@ -46,6 +46,14 @@ struct LocalConfig {
     jdk_id: Option<String>,
     #[serde(alias = "version")]
     java_version: Option<String>,
+    #[allow(dead_code)]
+    maven_id: Option<String>,
+    #[allow(dead_code)]
+    maven_version: Option<String>,
+    #[allow(dead_code)]
+    gradle_id: Option<String>,
+    #[allow(dead_code)]
+    gradle_version: Option<String>,
 }
 
 fn same_path(a: &Path, b: &Path) -> bool {
@@ -205,17 +213,17 @@ pub fn inspect_project(dir: impl AsRef<Path>) -> Result<ProjectInspection> {
             .map(|major| (major, ".java-version".into()))
     } else if local_path.is_file() {
         let local: LocalConfig = serde_json::from_slice(&fs::read(&local_path)?)?;
-        let selector = match (&local.jdk_id, &local.java_version) {
-            (Some(value), None) | (None, Some(value)) => value,
-            _ => {
+        match (&local.jdk_id, &local.java_version) {
+            (Some(selector), None) | (None, Some(selector)) => major(selector)
+                .ok()
+                .map(|major| (major, ".jdeck.json".into())),
+            (Some(_), Some(_)) => {
                 return Err(Error::Invalid(
-                    ".jdeck.json requires exactly one of jdk_id or java_version".into(),
-                ))
+                    ".jdeck.json specifies both jdk_id and java_version".into(),
+                ));
             }
-        };
-        major(selector)
-            .ok()
-            .map(|major| (major, ".jdeck.json".into()))
+            (None, None) => None,
+        }
     } else {
         None
     };
@@ -594,6 +602,55 @@ fn unbind_with_update(
             }
         }
     }
+}
+
+/// Write a repository-level `.jdeck.json` declaring optional JDK, Maven, and
+/// Gradle versions. Refuses to overwrite an existing file unless `force` is true.
+pub fn write_jdeck_json(
+    directory: &Path,
+    java_version: Option<&str>,
+    maven_version: Option<&str>,
+    gradle_version: Option<&str>,
+    force: bool,
+) -> Result<PathBuf> {
+    let dir = checked_directory(directory)?;
+    if java_version.is_none() && maven_version.is_none() && gradle_version.is_none() {
+        return Err(Error::Invalid(
+            "Provide at least one of java_version, maven_version or gradle_version".into(),
+        ));
+    }
+    let target = dir.join(".jdeck.json");
+    if target.exists() && !force {
+        return Err(Error::Invalid(format!(
+            "{} already exists; pass --force to overwrite",
+            target.display()
+        )));
+    }
+    let mut map = serde_json::Map::new();
+    if let Some(value) = java_version.map(str::trim).filter(|v| !v.is_empty()) {
+        map.insert(
+            "java_version".into(),
+            serde_json::Value::String(value.into()),
+        );
+    }
+    if let Some(value) = maven_version.map(str::trim).filter(|v| !v.is_empty()) {
+        map.insert(
+            "maven_version".into(),
+            serde_json::Value::String(value.into()),
+        );
+    }
+    if let Some(value) = gradle_version.map(str::trim).filter(|v| !v.is_empty()) {
+        map.insert(
+            "gradle_version".into(),
+            serde_json::Value::String(value.into()),
+        );
+    }
+    let mut content = serde_json::to_string_pretty(&serde_json::Value::Object(map))?;
+    content.push('\n');
+    let mut file = fs::File::create(&target)?;
+    file.write_all(content.as_bytes())?;
+    file.sync_all()?;
+    Ok(target)
 }
 
 #[cfg(test)]

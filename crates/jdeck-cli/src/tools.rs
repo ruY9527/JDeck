@@ -1,0 +1,329 @@
+use crate::{format_mirror_preset, no_arguments, parse_mirror_preset, profile_home, CliError};
+use jdeck_core::{config::ConfigStore, gradle, maven, projects, selection};
+use std::env;
+
+pub(crate) fn maven_current(config: &jdeck_core::model::Config) -> Result<(), CliError> {
+    let selected = selection::resolve_maven(
+        config,
+        &env::current_dir()?,
+        env::var_os("JDECK_MAVEN_VERSION").as_deref(),
+    )?;
+    let source = if env::var_os("JDECK_MAVEN_VERSION").is_some() {
+        "env"
+    } else {
+        let cwd = env::current_dir()?.canonicalize()?;
+        let matched = config
+            .projects
+            .iter()
+            .filter(|project| selection::contains_path(&project.path, &cwd))
+            .max_by_key(|project| project.path.components().count());
+        if matched.and_then(|project| project.maven_id.as_deref()) == Some(selected.id.as_str()) {
+            "project"
+        } else {
+            "global"
+        }
+    };
+    println!("id={}", selected.id);
+    println!("version={}", selected.version);
+    println!("source={source}");
+    println!("maven_home={}", selected.path.display());
+    Ok(())
+}
+
+pub(crate) fn gradle_current(config: &jdeck_core::model::Config) -> Result<(), CliError> {
+    let selected = selection::resolve_gradle(
+        config,
+        &env::current_dir()?,
+        env::var_os("JDECK_GRADLE_VERSION").as_deref(),
+    )?;
+    let source = if env::var_os("JDECK_GRADLE_VERSION").is_some() {
+        "env"
+    } else {
+        let cwd = env::current_dir()?.canonicalize()?;
+        let matched = config
+            .projects
+            .iter()
+            .filter(|project| selection::contains_path(&project.path, &cwd))
+            .max_by_key(|project| project.path.components().count());
+        if matched.and_then(|project| project.gradle_id.as_deref()) == Some(selected.id.as_str()) {
+            "project"
+        } else {
+            "global"
+        }
+    };
+    println!("id={}", selected.id);
+    println!("version={}", selected.version);
+    println!("source={source}");
+    println!("gradle_home={}", selected.path.display());
+    Ok(())
+}
+
+pub(crate) fn handle_maven(arguments: &[String]) -> Result<(), CliError> {
+    let (subcommand, rest) = arguments
+        .split_first()
+        .map(|(first, rest)| (first.as_str(), rest))
+        .ok_or_else(|| CliError::usage("Usage: jdeck-cli maven <ls|current|use|local>"))?;
+    let store = ConfigStore::user_default()?;
+    match subcommand {
+        "ls" | "list" => {
+            no_arguments(rest, "jdeck-cli maven ls")?;
+            let config = store.load()?;
+            let effective = selection::resolve_maven(
+                &config,
+                &env::current_dir()?,
+                env::var_os("JDECK_MAVEN_VERSION").as_deref(),
+            )
+            .ok()
+            .map(|selected| selected.id.clone());
+            for install in &config.mavens {
+                let effective_marker = if effective.as_deref() == Some(install.id.as_str()) {
+                    "*"
+                } else {
+                    "-"
+                };
+                let global_marker = if config.active_maven_id.as_deref() == Some(&install.id) {
+                    "*"
+                } else {
+                    "-"
+                };
+                println!(
+                    "{}\t{}\t{}\teffective={}\tglobal={}",
+                    install.id,
+                    install.version,
+                    install.path.display(),
+                    effective_marker,
+                    global_marker
+                );
+            }
+        }
+        "current" => {
+            no_arguments(rest, "jdeck-cli maven current")?;
+            maven_current(&store.load()?)?;
+        }
+        "use" => {
+            if rest.len() != 1 {
+                return Err(CliError::usage("Usage: jdeck-cli maven use <id|version>"));
+            }
+            let config = store.load()?;
+            let install = selection::select_maven(&config, &rest[0])?.clone();
+            let updated = maven::activate_maven(&store, &install.id)?;
+            println!("selected={}", install.id);
+            println!("version={}", install.version);
+            println!("active={}", updated.active_maven_id.unwrap_or_default());
+        }
+        "local" => {
+            if rest.len() != 1 {
+                return Err(CliError::usage(
+                    "Usage: jdeck-cli maven local <id|version|--clear>",
+                ));
+            }
+            let directory = env::current_dir()?;
+            if rest[0] == "--clear" {
+                projects::bind_project_maven(&store, &directory, None)?;
+                println!("project={}", directory.display());
+                println!("maven=global");
+            } else {
+                let config = store.load()?;
+                let install = selection::select_maven(&config, &rest[0])?.clone();
+                projects::bind_project_maven(&store, &directory, Some(&install.id))?;
+                println!("project={}", directory.display());
+                println!("maven={}", install.id);
+            }
+        }
+        "mirror" => {
+            let profile = profile_home()?;
+            match rest {
+                [] => {
+                    let status = maven::inspect_maven(&profile)?;
+                    println!("preset={}", format_mirror_preset(status.preset));
+                    println!("settings={}", status.settings_path.display());
+                }
+                [preset] => {
+                    let target = parse_mirror_preset(preset)?;
+                    let updated =
+                        maven::update_maven_settings(&store, &profile, Some(target), None)?;
+                    println!("preset={}", format_mirror_preset(updated.preset));
+                    println!("settings={}", updated.settings_path.display());
+                }
+                _ => {
+                    return Err(CliError::usage(
+                        "Usage: jdeck-cli maven mirror [official|aliyun|tencent|huawei]",
+                    ));
+                }
+            }
+        }
+        "cache" => {
+            let profile = profile_home()?;
+            match rest {
+                [action] if action == "scan" => {
+                    let report = maven::scan_maven_stale_files(&profile)?;
+                    println!("count={}", report.file_count);
+                    println!("bytes={}", report.total_bytes);
+                }
+                [action, flags @ ..] if action == "clean" => {
+                    let confirmed = flags == ["--yes"];
+                    if !confirmed && !flags.is_empty() {
+                        return Err(CliError::usage(
+                            "Usage: jdeck-cli maven cache clean [--yes]",
+                        ));
+                    }
+                    if confirmed {
+                        let report = maven::clean_maven_stale_files(&profile)?;
+                        println!("removed={}", report.file_count);
+                        println!("bytes={}", report.total_bytes);
+                    } else {
+                        let report = maven::scan_maven_stale_files(&profile)?;
+                        println!("dry_run=true");
+                        println!("would_remove={}", report.file_count);
+                        println!("bytes={}", report.total_bytes);
+                    }
+                }
+                _ => {
+                    return Err(CliError::usage(
+                        "Usage: jdeck-cli maven cache <scan|clean [--yes]>",
+                    ));
+                }
+            }
+        }
+        other => {
+            return Err(CliError::usage(format!(
+                "Unknown maven command '{other}'. Use ls, current, use, local, mirror or cache."
+            )));
+        }
+    }
+    Ok(())
+}
+
+pub(crate) fn handle_gradle(arguments: &[String]) -> Result<(), CliError> {
+    let (subcommand, rest) = arguments
+        .split_first()
+        .map(|(first, rest)| (first.as_str(), rest))
+        .ok_or_else(|| CliError::usage("Usage: jdeck-cli gradle <ls|current|use|local>"))?;
+    let store = ConfigStore::user_default()?;
+    match subcommand {
+        "ls" | "list" => {
+            no_arguments(rest, "jdeck-cli gradle ls")?;
+            let config = store.load()?;
+            let effective = selection::resolve_gradle(
+                &config,
+                &env::current_dir()?,
+                env::var_os("JDECK_GRADLE_VERSION").as_deref(),
+            )
+            .ok()
+            .map(|selected| selected.id.clone());
+            for install in &config.gradles {
+                let effective_marker = if effective.as_deref() == Some(install.id.as_str()) {
+                    "*"
+                } else {
+                    "-"
+                };
+                let global_marker = if config.active_gradle_id.as_deref() == Some(&install.id) {
+                    "*"
+                } else {
+                    "-"
+                };
+                println!(
+                    "{}\t{}\t{}\teffective={}\tglobal={}",
+                    install.id,
+                    install.version,
+                    install.path.display(),
+                    effective_marker,
+                    global_marker
+                );
+            }
+        }
+        "current" => {
+            no_arguments(rest, "jdeck-cli gradle current")?;
+            gradle_current(&store.load()?)?;
+        }
+        "use" => {
+            if rest.len() != 1 {
+                return Err(CliError::usage("Usage: jdeck-cli gradle use <id|version>"));
+            }
+            let config = store.load()?;
+            let install = selection::select_gradle(&config, &rest[0])?.clone();
+            let updated = gradle::activate_gradle(&store, &install.id)?;
+            println!("selected={}", install.id);
+            println!("version={}", install.version);
+            println!("active={}", updated.active_gradle_id.unwrap_or_default());
+        }
+        "local" => {
+            if rest.len() != 1 {
+                return Err(CliError::usage(
+                    "Usage: jdeck-cli gradle local <id|version|--clear>",
+                ));
+            }
+            let directory = env::current_dir()?;
+            if rest[0] == "--clear" {
+                projects::bind_project_gradle(&store, &directory, None)?;
+                println!("project={}", directory.display());
+                println!("gradle=global");
+            } else {
+                let config = store.load()?;
+                let install = selection::select_gradle(&config, &rest[0])?.clone();
+                projects::bind_project_gradle(&store, &directory, Some(&install.id))?;
+                println!("project={}", directory.display());
+                println!("gradle={}", install.id);
+            }
+        }
+        "mirror" => {
+            let profile = profile_home()?;
+            match rest {
+                [] => {
+                    let status = gradle::inspect_gradle(&profile, &store)?;
+                    println!("preset={}", format_mirror_preset(status.preset));
+                    println!("script={}", status.init_script.display());
+                }
+                [preset] => {
+                    let target = parse_mirror_preset(preset)?;
+                    let updated = gradle::apply_gradle_mirror(&store, &profile, target)?;
+                    println!("preset={}", format_mirror_preset(updated.preset));
+                    println!("script={}", updated.init_script.display());
+                }
+                _ => {
+                    return Err(CliError::usage(
+                        "Usage: jdeck-cli gradle mirror [official|aliyun|tencent|huawei]",
+                    ));
+                }
+            }
+        }
+        "cache" => {
+            let profile = profile_home()?;
+            let status = gradle::inspect_gradle(&profile, &store)?;
+            match rest {
+                [action] if action == "ls" => {
+                    for dir in gradle::list_gradle_cache_dirs(&status.gradle_home)? {
+                        println!("{}\tbytes={}", dir.name, dir.size_bytes);
+                    }
+                }
+                [action, dir, flags @ ..] if action == "clean" => {
+                    let confirmed = flags == ["--yes"];
+                    if !confirmed && !flags.is_empty() {
+                        return Err(CliError::usage(
+                            "Usage: jdeck-cli gradle cache clean <dir> [--yes]",
+                        ));
+                    }
+                    if confirmed {
+                        let freed = gradle::clean_gradle_cache_dir(&status.gradle_home, dir)?;
+                        println!("removed={dir}");
+                        println!("bytes={freed}");
+                    } else {
+                        println!("dry_run=true");
+                        println!("would_remove={dir}");
+                    }
+                }
+                _ => {
+                    return Err(CliError::usage(
+                        "Usage: jdeck-cli gradle cache <ls|clean <dir> [--yes]>",
+                    ));
+                }
+            }
+        }
+        other => {
+            return Err(CliError::usage(format!(
+                "Unknown gradle command '{other}'. Use ls, current, use, local, mirror or cache."
+            )));
+        }
+    }
+    Ok(())
+}
