@@ -22,6 +22,10 @@ pub struct Jdk {
     pub size_bytes: u64,
 }
 
+pub fn jdks_to_pretty_json(jdks: &[Jdk]) -> Result<String> {
+    Ok(serde_json::to_string_pretty(jdks)?)
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum MavenSource {

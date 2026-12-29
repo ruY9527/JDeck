@@ -10,7 +10,7 @@ const HELP: &str = "JDeck command-line interface
 Usage:
   jdeck-cli --version
   jdeck-cli --help
-  jdeck-cli ls | list
+  jdeck-cli ls | list [--json]
   jdeck-cli current
   jdeck-cli use <id|major>
   jdeck-cli local <id|major> [--file]
@@ -22,7 +22,7 @@ Usage:
   jdeck-cli gradle mirror [official|aliyun|tencent|huawei]
   jdeck-cli gradle cache ls | clean <dir> [--yes]
   jdeck-cli init [--jdk <id|major>] [--maven <id|ver>] [--gradle <id|ver>] [--force]
-  jdeck-cli ps
+  jdeck-cli ps [--json]
   jdeck-cli status [--disk]
   jdeck-cli env [--shell sh|pwsh|cmd]
   jdeck-cli jdk import <dir> | jdk rm <id> [--yes]
@@ -32,7 +32,7 @@ Usage:
   jdeck-cli doctor [--json] [--strict]
 
 Commands:
-  ls, list              List JDKs with effective/global markers
+  ls, list [--json]     List JDKs with effective/global markers (or JSON)
   current               Show the JDK selected for the current directory
   use <id|major>        Activate an exact ID or the latest matching major
   local <id|major>      Bind the current directory to a JDK
@@ -51,7 +51,7 @@ Commands:
   gradle mirror [name]  Show or switch Gradle mirror (official/aliyun/tencent/huawei)
   gradle cache ...      List or clean Gradle cache subdirectories (--yes to delete)
   init                  Create a repository .jdeck.json toolchain file
-  ps                    List running JVM processes
+  ps [--json]           List running JVM processes (optionally as JSON)
   status [--disk]       Show compact JDK, Maven, Gradle, mirror and terminal status
   env [--shell name]    Print eval-ready environment exports (sh/pwsh/cmd)
   jdk import <dir>      Register an existing local JDK directory

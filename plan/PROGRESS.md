@@ -29,6 +29,7 @@
 | `v1.3.0` | M39–M41 | `MirrorBenchmark.tsx` 接入 Maven/Gradle、进程雷达内存排序、`.jdeck.json` 一键对齐 | [`V1_3_PLAN.md`](./V1_3_PLAN.md) |
 | `v1.4.0` | M42–M44 | `scripts/verify-versions.mjs`、命令面板对齐、`maven/backup.rs` 拆解 | [`V1_4_PLAN.md`](./V1_4_PLAN.md) |
 | `v1.5.0` | M45–M46 | CI 接入 `check:versions`、`jdeck-cli projects --json`、补齐本索引 | [`V1_5_PLAN.md`](./V1_5_PLAN.md) |
+| `v1.6.0` | M47–M48 | `jdeck-cli ls --json` / `ps --json` 与 Scoop 分发清单模板 | [`V1_6_PLAN.md`](./V1_6_PLAN.md) |
 
 ## 开发环境检查
 

@@ -234,9 +234,18 @@ pub(crate) fn handle_init(arguments: &[String]) -> Result<(), CliError> {
 }
 
 pub(crate) fn handle_ps(arguments: &[String]) -> Result<(), CliError> {
-    no_arguments(arguments, "jdeck-cli ps")?;
+    let json = match arguments {
+        [] => false,
+        [flag] if flag == "--json" => true,
+        _ => return Err(CliError::usage("Usage: jdeck-cli ps [--json]")),
+    };
     let store = ConfigStore::user_default()?;
-    for process in jvm::list_jvm_processes(&store)? {
+    let processes = jvm::list_jvm_processes(&store)?;
+    if json {
+        println!("{}", jvm::processes_to_pretty_json(&processes)?);
+        return Ok(());
+    }
+    for process in processes {
         let ports = if process.ports.is_empty() {
             "-".into()
         } else {

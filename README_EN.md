@@ -4,9 +4,9 @@
 
 The modern visual control deck for your Java environments.
 
-JDeck is a Windows / macOS Java environment manager built with Tauri v2, Rust and React. It turns three questions — which JDKs exist on this machine, which one is active, and which one a given project should use — into visual, reversible and scriptable operations. The authoritative design lives in the [project plan](plan/JDeck_Plan.md) and the latest iteration design [`plan/V1_5_PLAN.md`](plan/V1_5_PLAN.md); per-milestone verification is recorded in [PROGRESS](plan/PROGRESS.md) and the release history in [CHANGELOG](CHANGELOG.md).
+JDeck is a Windows / macOS Java environment manager built with Tauri v2, Rust and React. It turns three questions — which JDKs exist on this machine, which one is active, and which one a given project should use — into visual, reversible and scriptable operations. The authoritative design lives in the [project plan](plan/JDeck_Plan.md) and the latest iteration design [`plan/V1_6_PLAN.md`](plan/V1_6_PLAN.md); per-milestone verification is recorded in [PROGRESS](plan/PROGRESS.md) and the release history in [CHANGELOG](CHANGELOG.md).
 
-Version `1.5.0` builds on `v0.4.0`–`v0.6.0` (JVM radar, multi-version Maven/Gradle hot switching, global command palette, full-toolchain `.jdeck.json`, Gradle-aware sanitized snapshots, Unix shell integration core, and modular `.rs` splits) by wiring **Unix shell desktop UI**, **project `.jdeck.json` export**, **Doctor `.jdeck.json` validation**, **CLI `status` / `jdk import`**, and **aligned README documentation**.
+Version `1.6.0` builds on `v0.4.0`–`v0.6.0` (JVM radar, multi-version Maven/Gradle hot switching, global command palette, full-toolchain `.jdeck.json`, Gradle-aware sanitized snapshots, Unix shell integration core, and modular `.rs` splits) by wiring **Unix shell desktop UI**, **project `.jdeck.json` export**, **Doctor `.jdeck.json` validation**, **CLI `status` / `jdk import`**, and **aligned README documentation**.
 
 ## Capabilities
 
@@ -78,7 +78,7 @@ The preparation script compiles the shim and CLI from the local cache only; `bef
 
 ### Offline gates
 
-With dependencies already fetched, everything runs offline (this is the exact `v1.5.0` gate set):
+With dependencies already fetched, everything runs offline (this is the exact `v1.6.0` gate set):
 
 ```sh
 cargo fmt --all -- --check

@@ -1,4 +1,4 @@
-use crate::{no_arguments, profile_home, CliError};
+use crate::{profile_home, CliError};
 use jdeck_core::{
     config::ConfigStore,
     doctor::{self, Status},
@@ -69,9 +69,17 @@ pub(crate) fn doctor_report(store: &ConfigStore, json: bool, strict: bool) -> Re
 }
 
 pub(crate) fn handle_ls(arguments: &[String]) -> Result<(), CliError> {
-    no_arguments(arguments, "jdeck-cli ls | list")?;
+    let json = match arguments {
+        [] => false,
+        [flag] if flag == "--json" => true,
+        _ => return Err(CliError::usage("Usage: jdeck-cli ls | list [--json]")),
+    };
     let store = ConfigStore::user_default()?;
     let config = store.load()?;
+    if json {
+        println!("{}", jdeck_core::model::jdks_to_pretty_json(&config.jdks)?);
+        return Ok(());
+    }
     let effective = match selection::resolve(
         &config,
         &env::current_dir()?,

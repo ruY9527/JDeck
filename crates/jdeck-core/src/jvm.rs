@@ -497,6 +497,10 @@ fn build_process(
 
 /// Read-only scan of running JVM processes including listening ports and JDK
 /// attribution from the installed JDK registry.
+pub fn processes_to_pretty_json(processes: &[JvmProcess]) -> Result<String> {
+    Ok(serde_json::to_string_pretty(processes)?)
+}
+
 pub fn list_jvm_processes(store: &ConfigStore) -> Result<Vec<JvmProcess>> {
     let config = store.load()?;
     let processes = raw_processes()?;

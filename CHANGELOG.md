@@ -6,6 +6,21 @@ JDeck 的全部版本演进。格式参考 [Keep a Changelog](https://keepachang
 
 ---
 
+## [1.6.0] - 2026-12-29
+
+> 只读 CLI 全量 `--json` 齐平（`ls --json` / `ps --json`）与 Scoop 便携版分发清单模板。
+
+### 新增
+
+- **M47 · 只读 CLI `--json` 齐平**
+  - [`model.rs`](crates/jdeck-core/src/model.rs) 新增 `jdks_to_pretty_json`，[`jvm.rs`](crates/jdeck-core/src/jvm.rs) 新增 `processes_to_pretty_json`。
+  - `jdeck-cli ls [--json]` / `list [--json]` 与 `jdeck-cli ps [--json]` 支持机器可读 JSON 输出。
+- **M48 · Scoop 分发清单与文档对齐**
+  - 新增 [`packaging/scoop/jdeck.json`](packaging/scoop/jdeck.json) 与 [`plan/V1_6_PLAN.md`](plan/V1_6_PLAN.md)。
+  - 更新 `plan/PROGRESS.md` 与全仓版本号至 `1.6.0`。
+
+---
+
 ## [1.5.0] - 2026-12-29
 
 > CI 版本一致性门禁、`jdeck-cli projects --json` 与 `plan/PROGRESS.md` 文档闭环。
