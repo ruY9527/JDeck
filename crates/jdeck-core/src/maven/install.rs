@@ -140,6 +140,10 @@ pub fn mavens_dir(store: &ConfigStore) -> Result<PathBuf> {
         .unwrap_or_else(|| store.home().join("mavens")))
 }
 
+pub fn mavens_to_pretty_json(mavens: &[MavenInstall]) -> Result<String> {
+    Ok(serde_json::to_string_pretty(mavens)?)
+}
+
 pub fn list_mavens(store: &ConfigStore) -> Result<Vec<MavenInstall>> {
     Ok(store.load()?.mavens)
 }

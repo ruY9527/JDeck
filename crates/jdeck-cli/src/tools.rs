@@ -66,8 +66,16 @@ pub(crate) fn handle_maven(arguments: &[String]) -> Result<(), CliError> {
     let store = ConfigStore::user_default()?;
     match subcommand {
         "ls" | "list" => {
-            no_arguments(rest, "jdeck-cli maven ls")?;
+            let json = match rest {
+                [] => false,
+                [flag] if flag == "--json" => true,
+                _ => return Err(CliError::usage("Usage: jdeck-cli maven ls [--json]")),
+            };
             let config = store.load()?;
+            if json {
+                println!("{}", maven::mavens_to_pretty_json(&config.mavens)?);
+                return Ok(());
+            }
             let effective = selection::resolve_maven(
                 &config,
                 &env::current_dir()?,
@@ -202,8 +210,16 @@ pub(crate) fn handle_gradle(arguments: &[String]) -> Result<(), CliError> {
     let store = ConfigStore::user_default()?;
     match subcommand {
         "ls" | "list" => {
-            no_arguments(rest, "jdeck-cli gradle ls")?;
+            let json = match rest {
+                [] => false,
+                [flag] if flag == "--json" => true,
+                _ => return Err(CliError::usage("Usage: jdeck-cli gradle ls [--json]")),
+            };
             let config = store.load()?;
+            if json {
+                println!("{}", gradle::gradles_to_pretty_json(&config.gradles)?);
+                return Ok(());
+            }
             let effective = selection::resolve_gradle(
                 &config,
                 &env::current_dir()?,

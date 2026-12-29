@@ -6,6 +6,21 @@ JDeck 的全部版本演进。格式参考 [Keep a Changelog](https://keepachang
 
 ---
 
+## [1.7.0] - 2026-12-29
+
+> 只读 CLI 列表命令 100% `--json` 齐平（`maven ls --json` / `gradle ls --json`）与 macOS Homebrew Cask 分发模板。
+
+### 新增
+
+- **M49 · `maven ls --json` & `gradle ls --json`**
+  - [`maven/install.rs`](crates/jdeck-core/src/maven/install.rs) 新增 `mavens_to_pretty_json`，[`gradle/install.rs`](crates/jdeck-core/src/gradle/install.rs) 新增 `gradles_to_pretty_json`。
+  - `jdeck-cli maven ls [--json]` 与 `jdeck-cli gradle ls [--json]` 支持机器可读 JSON 输出，至此全部只读列表命令均支持 `--json`。
+- **M50 · macOS Homebrew Cask 模板与文档对齐**
+  - 新增 [`packaging/homebrew/jdeck.rb`](packaging/homebrew/jdeck.rb) 与 [`packaging/README.md`](packaging/README.md)。
+  - 新增 [`plan/V1_7_PLAN.md`](plan/V1_7_PLAN.md)，更新 `plan/PROGRESS.md` 与全仓版本号至 `1.7.0`。
+
+---
+
 ## [1.6.0] - 2026-12-29
 
 > 只读 CLI 全量 `--json` 齐平（`ls --json` / `ps --json`）与 Scoop 便携版分发清单模板。

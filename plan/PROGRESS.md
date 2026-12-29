@@ -30,6 +30,7 @@
 | `v1.4.0` | M42–M44 | `scripts/verify-versions.mjs`、命令面板对齐、`maven/backup.rs` 拆解 | [`V1_4_PLAN.md`](./V1_4_PLAN.md) |
 | `v1.5.0` | M45–M46 | CI 接入 `check:versions`、`jdeck-cli projects --json`、补齐本索引 | [`V1_5_PLAN.md`](./V1_5_PLAN.md) |
 | `v1.6.0` | M47–M48 | `jdeck-cli ls --json` / `ps --json` 与 Scoop 分发清单模板 | [`V1_6_PLAN.md`](./V1_6_PLAN.md) |
+| `v1.7.0` | M49–M50 | `jdeck-cli maven/gradle ls --json` 与 Homebrew Cask 模板 | [`V1_7_PLAN.md`](./V1_7_PLAN.md) |
 
 ## 开发环境检查
 

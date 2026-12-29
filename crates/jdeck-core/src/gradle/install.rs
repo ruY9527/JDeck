@@ -130,6 +130,10 @@ pub fn gradles_dir(store: &ConfigStore) -> Result<PathBuf> {
         .unwrap_or_else(|| store.home().join("gradles")))
 }
 
+pub fn gradles_to_pretty_json(gradles: &[GradleInstall]) -> Result<String> {
+    Ok(serde_json::to_string_pretty(gradles)?)
+}
+
 pub fn list_gradles(store: &ConfigStore) -> Result<Vec<GradleInstall>> {
     Ok(store.load()?.gradles)
 }

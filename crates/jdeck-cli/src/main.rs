@@ -15,10 +15,10 @@ Usage:
   jdeck-cli use <id|major>
   jdeck-cli local <id|major> [--file]
   jdeck-cli projects [--json]
-  jdeck-cli maven ls | maven current | maven use <id|version> | maven local <id|version|--clear>
+  jdeck-cli maven ls [--json] | maven current | maven use <id|version> | maven local <id|version|--clear>
   jdeck-cli maven mirror [official|aliyun|tencent|huawei]
   jdeck-cli maven cache scan | clean [--yes]
-  jdeck-cli gradle ls | gradle current | gradle use <id|version> | gradle local <id|version|--clear>
+  jdeck-cli gradle ls [--json] | gradle current | gradle use <id|version> | gradle local <id|version|--clear>
   jdeck-cli gradle mirror [official|aliyun|tencent|huawei]
   jdeck-cli gradle cache ls | clean <dir> [--yes]
   jdeck-cli init [--jdk <id|major>] [--maven <id|ver>] [--gradle <id|ver>] [--force]
@@ -38,13 +38,13 @@ Commands:
   local <id|major>      Bind the current directory to a JDK
   local ... --file      Also create a managed .java-version file
   projects [--json]     List project bindings (optionally as JSON)
-  maven ls              List installed Maven versions
+  maven ls [--json]     List installed Maven versions (or JSON)
   maven current         Show the Maven selected for the current directory
   maven use <id|ver>    Activate an installed Maven globally
   maven local <id|ver>  Bind the current bound project to a Maven (--clear to inherit global)
   maven mirror [preset] Show or switch Maven mirror (official/aliyun/tencent/huawei)
   maven cache ...       Scan or clean stale Maven metadata files (--yes to delete)
-  gradle ls             List installed Gradle versions
+  gradle ls [--json]    List installed Gradle versions (or JSON)
   gradle current        Show the Gradle selected for the current directory
   gradle use <id|ver>   Activate an installed Gradle globally
   gradle local <id|ver> Bind the current bound project to a Gradle (--clear to inherit global)
