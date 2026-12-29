@@ -1,12 +1,13 @@
 {
   "name": "jdeck",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 1420 --strictPort",
     "typecheck": "tsc --noEmit",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
+    "check:versions": "node scripts/verify-versions.mjs",
     "build": "npm run typecheck && vite build",
     "preview": "vite preview --host 127.0.0.1",
     "web:dev": "vite --config vite.config.website.ts --host 127.0.0.1 --port 4173",

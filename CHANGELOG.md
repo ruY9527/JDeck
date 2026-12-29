@@ -6,6 +6,22 @@ JDeck 的全部版本演进。格式参考 [Keep a Changelog](https://keepachang
 
 ---
 
+## [1.4.0] - 2026-12-29
+
+> 工程质量与键盘流收尾：版本一致性自动校验、命令面板对齐与 `maven/backup.rs` 拆解。
+
+### 新增
+
+- **M42 · 版本一致性校验与命令面板对齐**
+  - 新增 [`scripts/verify-versions.mjs`](scripts/verify-versions.mjs) 与 `npm run check:versions`，自动校验全仓 6 处版本号严格一致。
+  - [`CommandPalette.tsx`](src/components/CommandPalette.tsx) 补齐：复制 Maven `toolchains.xml`、复制 IDEA `misc.xml`、跳转构建工具镜像测速。
+- **M43 · `maven/backup.rs` 拆解**
+  - 将备份读写、裁剪与 compare-before-restore 逻辑从 `maven/mod.rs` 拆分至 [`crates/jdeck-core/src/maven/backup.rs`](crates/jdeck-core/src/maven/backup.rs)，对外接口不变。
+- **M44 · 版本与文档对齐**
+  - 新增 [`plan/V1_4_PLAN.md`](plan/V1_4_PLAN.md)，全仓版本统一升至 `1.4.0`。
+
+---
+
 ## [1.3.0] - 2026-12-29
 
 > 镜像测速桌面端 UI 闭环、进程雷达内存排序与 Projects 一键按 `.jdeck.json` 对齐。

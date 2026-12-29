@@ -173,6 +173,36 @@ export function CommandPalette({ open, onOpen, onClose, onNavigate }: Props) {
           if (active) await navigator.clipboard.writeText(`export JAVA_HOME="${active.path}"`);
         },
       },
+      {
+        id: "action:copy-toolchains",
+        label: t("installed.current.copyToolchains"),
+        group: t("palette.group.action"),
+        keywords: "maven toolchains xml copy",
+        run: async () => {
+          const entries = (config?.jdks ?? []).map((jdk) => `  <toolchain>\n    <type>jdk</type>\n    <provides>\n      <version>${jdk.major_version === 8 ? "1.8" : jdk.major_version}</version>\n      <vendor>${jdk.vendor}</vendor>\n    </provides>\n    <configuration>\n      <jdkHome>${jdk.path}</jdkHome>\n    </configuration>\n  </toolchain>`).join("\n");
+          await navigator.clipboard.writeText(`<toolchains>\n${entries}\n</toolchains>`);
+        },
+      },
+      {
+        id: "action:copy-idea-misc",
+        label: t("installed.current.copyIdeaMisc"),
+        group: t("palette.group.action"),
+        keywords: "intellij idea misc xml language level copy",
+        run: async () => {
+          const active = config?.jdks.find((jdk) => jdk.id === config.global_jdk_id);
+          if (active) {
+            const level = active.major_version === 8 ? "JDK_1_8" : `JDK_${active.major_version}`;
+            await navigator.clipboard.writeText(`<component name="ProjectRootManager" version="2" languageLevel="${level}" project-jdk-name="${active.major_version}" project-jdk-type="JavaSDK" />`);
+          }
+        },
+      },
+      {
+        id: "action:mirror-bench",
+        label: t("mirror.bench.start"),
+        group: t("palette.group.action"),
+        keywords: "mirror benchmark latency speed maven gradle",
+        run: () => onNavigate("buildtools"),
+      },
     );
     return result;
   }, [config, locale, acceptConfig, saveSettings, onNavigate]);
