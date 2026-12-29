@@ -4,9 +4,9 @@
 
 The modern visual control deck for your Java environments.
 
-JDeck 是基于 Tauri v2、Rust 与 React 的 Windows / macOS Java 环境管理工具：把「本机有哪些 JDK、当前用哪一个、哪些项目该用哪一个」这三件事变成可视、可回滚、可脚本化的操作。唯一设计依据为[项目规划](plan/JDeck_Plan.md)与最新迭代设计 [`plan/V1_4_PLAN.md`](plan/V1_4_PLAN.md)，逐阶段真实验证结果见[实施进度](plan/PROGRESS.md)，版本演进见 [CHANGELOG](CHANGELOG.md)。
+JDeck 是基于 Tauri v2、Rust 与 React 的 Windows / macOS Java 环境管理工具：把「本机有哪些 JDK、当前用哪一个、哪些项目该用哪一个」这三件事变成可视、可回滚、可脚本化的操作。唯一设计依据为[项目规划](plan/JDeck_Plan.md)与最新迭代设计 [`plan/V1_5_PLAN.md`](plan/V1_5_PLAN.md)，逐阶段真实验证结果见[实施进度](plan/PROGRESS.md)，版本演进见 [CHANGELOG](CHANGELOG.md)。
 
-当前版本 `1.4.0`：在 `v0.4.0`–`v0.6.0`（JVM 进程雷达、Maven/Gradle 多版本热切换、全局命令面板、全工具链 `.jdeck.json`、含 Gradle 的脱敏环境快照、Unix Shell 接入核心模块与大文件模块化拆分）基础上，补齐 **Unix Shell 桌面端接入 UI**、**项目页导出 `.jdeck.json`**、**Doctor 项目配置校验**、**CLI `status` / `jdk import`** 与 **全仓文档对齐**。
+当前版本 `1.5.0`：在 `v0.4.0`–`v0.6.0`（JVM 进程雷达、Maven/Gradle 多版本热切换、全局命令面板、全工具链 `.jdeck.json`、含 Gradle 的脱敏环境快照、Unix Shell 接入核心模块与大文件模块化拆分）基础上，补齐 **Unix Shell 桌面端接入 UI**、**项目页导出 `.jdeck.json`**、**Doctor 项目配置校验**、**CLI `status` / `jdk import`** 与 **全仓文档对齐**。
 
 ## 能力
 
@@ -78,7 +78,7 @@ Windows 已有本地构建时，可在项目根目录的普通命令窗口运行
 
 ### 离线门禁
 
-已有依赖时可完全离线验证（`v1.4.0` 的全部产品门禁即此清单）：
+已有依赖时可完全离线验证（`v1.5.0` 的全部产品门禁即此清单）：
 
 ```sh
 cargo fmt --all -- --check

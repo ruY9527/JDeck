@@ -14,6 +14,22 @@
 | M4：在线下载与体检 | 已补齐查询替换取消、进度与任务恢复；在线安装验收阻塞 | 原生 Doctor、原生下载错误页及本地归档链路通过；真实 Foojay 在线安装仍因 DNS 失败停止 |
 | M5：跨平台验证与发布 | Windows 优化 Release 与便携包已交付；安装器与跨平台发布待验收 | 5.47 MiB Release exe、约 2.6 MiB 含源码便携 ZIP、真实启动退出和逐文件摘要通过；NSIS DNS 失败；远程 CI / macOS / arm64 未执行 |
 
+## 后续版本索引（`v0.5.0` → `v1.5.0`）
+
+| 版本 | 里程碑 | 核心内容 | 设计文档 |
+| --- | --- | --- | --- |
+| `v0.5.0` | M15–M17 | Gradle 多版本热切换、安全缓存治理、诊断双语框架、CLI 对齐、VS Code 助手 | [`V0_5_PLAN.md`](./V0_5_PLAN.md) |
+| `v0.6.0` | M18–M20 | 全工具链 `.jdeck.json`、Gradle 快照脱敏、Unix Profile 核心、CLI 镜像/缓存/`init`、大 `.rs` 拆解 | [`V0_6_PLAN.md`](./V0_6_PLAN.md) |
+| `v0.7.0` | M21–M23 | 桌面端 Unix Shell UI、`.jdeck.json` 导出、Doctor 项目校验、CLI `status` / `jdk import` | [`V0_7_PLAN.md`](./V0_7_PLAN.md) |
+| `v0.8.0` | M24–M26 | Doctor 结构化双语详情、项目卡片 `.jdeck.json` 徽章、CLI `env` / `doctor --json` / `status --disk` | [`V0_8_PLAN.md`](./V0_8_PLAN.md) |
+| `v0.9.0` | M27–M29 | Doctor 100% 双语收尾、CLI `completions` / `jdk rm`、进程雷达 JDK 筛选、`V1_0_CHECKLIST.md` | [`V0_9_PLAN.md`](./V0_9_PLAN.md) |
+| `v1.0.0` | M30–M32 | 首个正式稳定版（GA），冻结 `1.x` 配置/快照/CLI 契约并打 tag `v1.0.0` | [`V1_0_PLAN.md`](./V1_0_PLAN.md) |
+| `v1.1.0` | M33–M35 | `src-tauri` 14 条警告清零、Wrapper 精确版本解析、`.sdkmanrc` 兜底、`toolchains.xml` / IDEA 片段 | [`V1_1_PLAN.md`](./V1_1_PLAN.md) |
+| `v1.2.0` | M36–M38 | `.sdkmanrc` 三件套对称、Wrapper 对齐 UI、Installed 折叠导出面板、`mirror_probe.rs`、`doctor --strict` | [`V1_2_PLAN.md`](./V1_2_PLAN.md) |
+| `v1.3.0` | M39–M41 | `MirrorBenchmark.tsx` 接入 Maven/Gradle、进程雷达内存排序、`.jdeck.json` 一键对齐 | [`V1_3_PLAN.md`](./V1_3_PLAN.md) |
+| `v1.4.0` | M42–M44 | `scripts/verify-versions.mjs`、命令面板对齐、`maven/backup.rs` 拆解 | [`V1_4_PLAN.md`](./V1_4_PLAN.md) |
+| `v1.5.0` | M45–M46 | CI 接入 `check:versions`、`jdeck-cli projects --json`、补齐本索引 | [`V1_5_PLAN.md`](./V1_5_PLAN.md) |
+
 ## 开发环境检查
 
 - `rustc --version`：`rustc 1.100.1 (20ddd0171 2026-11-25)`；host 为 `x86_64-pc-windows-msvc`。

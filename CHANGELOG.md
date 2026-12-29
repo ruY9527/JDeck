@@ -6,6 +6,21 @@ JDeck 的全部版本演进。格式参考 [Keep a Changelog](https://keepachang
 
 ---
 
+## [1.5.0] - 2026-12-29
+
+> CI 版本一致性门禁、`jdeck-cli projects --json` 与 `plan/PROGRESS.md` 文档闭环。
+
+### 新增
+
+- **M45 · CI 门禁与 `projects --json`**
+  - [`.github/workflows/desktop.yml`](.github/workflows/desktop.yml) 的 `checks` job 接入 `npm run check:versions`。
+  - `projects.rs` 新增 `list_projects_to_pretty_json`；`jdeck-cli projects [--json]` 支持机器可读 JSON 输出。
+- **M46 · 文档闭环与版本统一**
+  - [`plan/PROGRESS.md`](plan/PROGRESS.md) 补齐 `v0.5.0`–`v1.5.0` 演进索引表，新增 [`plan/V1_5_PLAN.md`](plan/V1_5_PLAN.md)。
+  - 全仓版本统一升至 `1.5.0`。
+
+---
+
 ## [1.4.0] - 2026-12-29
 
 > 工程质量与键盘流收尾：版本一致性自动校验、命令面板对齐与 `maven/backup.rs` 拆解。

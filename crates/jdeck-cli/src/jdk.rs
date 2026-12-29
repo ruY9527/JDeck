@@ -152,9 +152,18 @@ pub(crate) fn handle_local(arguments: &[String]) -> Result<(), CliError> {
 }
 
 pub(crate) fn handle_projects(arguments: &[String]) -> Result<(), CliError> {
-    no_arguments(arguments, "jdeck-cli projects")?;
+    let json = match arguments {
+        [] => false,
+        [flag] if flag == "--json" => true,
+        _ => return Err(CliError::usage("Usage: jdeck-cli projects [--json]")),
+    };
     let store = ConfigStore::user_default()?;
-    for project in projects::list_projects(&store)? {
+    let items = projects::list_projects(&store)?;
+    if json {
+        println!("{}", projects::list_projects_to_pretty_json(&items)?);
+        return Ok(());
+    }
+    for project in items {
         if let Some(maven_id) = &project.binding.maven_id {
             println!(
                 "{}\t{}\tmaven={}",

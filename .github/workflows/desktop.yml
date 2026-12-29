@@ -42,6 +42,7 @@ jobs:
       - run: cargo clippy --workspace --all-targets --offline --locked -- -D warnings
       - run: cargo test --workspace --offline --locked --no-fail-fast
       - run: cargo check -p jdeck-core --no-default-features --offline --locked
+      - run: npm run check:versions
       - run: npm run typecheck
       - run: npm test
       - run: npm run build

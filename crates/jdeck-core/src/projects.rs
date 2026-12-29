@@ -345,6 +345,10 @@ fn detect_wrapper(project: &Path) -> (Option<String>, Option<String>, Option<Str
     (hint, maven_ver, gradle_ver)
 }
 
+pub fn list_projects_to_pretty_json(items: &[ProjectListItem]) -> Result<String> {
+    Ok(serde_json::to_string_pretty(items)?)
+}
+
 pub fn list_projects(store: &ConfigStore) -> Result<Vec<ProjectListItem>> {
     let config = store.load()?;
     Ok(config

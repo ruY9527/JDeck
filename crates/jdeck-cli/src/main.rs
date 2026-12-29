@@ -14,7 +14,7 @@ Usage:
   jdeck-cli current
   jdeck-cli use <id|major>
   jdeck-cli local <id|major> [--file]
-  jdeck-cli projects
+  jdeck-cli projects [--json]
   jdeck-cli maven ls | maven current | maven use <id|version> | maven local <id|version|--clear>
   jdeck-cli maven mirror [official|aliyun|tencent|huawei]
   jdeck-cli maven cache scan | clean [--yes]
@@ -37,7 +37,7 @@ Commands:
   use <id|major>        Activate an exact ID or the latest matching major
   local <id|major>      Bind the current directory to a JDK
   local ... --file      Also create a managed .java-version file
-  projects              List project bindings
+  projects [--json]     List project bindings (optionally as JSON)
   maven ls              List installed Maven versions
   maven current         Show the Maven selected for the current directory
   maven use <id|ver>    Activate an installed Maven globally

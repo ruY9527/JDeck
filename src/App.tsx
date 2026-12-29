@@ -78,7 +78,7 @@ export default function App() {
           <kbd className="ml-auto rounded border border-border px-1 font-mono text-[10px]">{/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘ K" : "Ctrl K"}</kbd>
         </Button>
         <div className="mb-3 flex items-center justify-between">
-          <span className="badge">v1.4.0</span>
+          <span className="badge">v1.5.0</span>
           <Button variant="ghost" size="icon" aria-label={t("app.theme.toggle")} disabled={busy || !config} onClick={() => { if (config) void saveSettings({ ...settingsFromConfig(config), theme: resolvedTheme === "dark" ? "light" : "dark" }); }}>{resolvedTheme === "dark" ? <Sun /> : <Moon />}</Button>
         </div>
         <p className="text-[10px] leading-5 text-muted-foreground">{t("app.tagline.line1")}<br />{t("app.tagline.line2")}</p>
