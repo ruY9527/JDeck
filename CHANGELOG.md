@@ -6,6 +6,20 @@ JDeck 的全部版本演进。格式参考 [Keep a Changelog](https://keepachang
 
 ---
 
+## [1.8.0] - 2026-12-29
+
+> Winget 分发清单模板（Scoop + Winget + Homebrew 三件套齐平）与全新 `v1.8.0` Windows 绿色便携包交付。
+
+### 新增
+
+- **M51 · Winget 分发清单模板**
+  - 新增 [`packaging/winget/ruY9527.JDeck.yaml`](packaging/winget/ruY9527.JDeck.yaml) 并同步 [`packaging/README.md`](packaging/README.md)。
+  - 新增 [`plan/V1_8_PLAN.md`](plan/V1_8_PLAN.md)，更新 `plan/PROGRESS.md` 与全仓版本号至 `1.8.0`。
+- **M52 · `v1.8.0` Windows 绿色便携包**
+  - 通过 `scripts/package-portable.ps1 -Build` 构建包含 `v1.1`–`v1.8` 全部改进的 Windows x64 Release 便携包。
+
+---
+
 ## [1.7.0] - 2026-12-29
 
 > 只读 CLI 列表命令 100% `--json` 齐平（`maven ls --json` / `gradle ls --json`）与 macOS Homebrew Cask 分发模板。

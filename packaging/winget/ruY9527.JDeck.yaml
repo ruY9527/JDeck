@@ -1,0 +1,21 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.singleton.1.6.0.schema.json
+PackageIdentifier: ruY9527.JDeck
+PackageVersion: 1.0.0
+PackageLocale: en-US
+Publisher: ruY9527
+PublisherUrl: https://github.com/ruY9527
+PackageName: JDeck
+PackageUrl: https://github.com/ruY9527/JDeck
+License: MIT
+ShortDescription: Cross-platform Java, Maven and Gradle environment manager built with Tauri v2, Rust and React.
+Installers:
+  - Architecture: x64
+    InstallerType: zip
+    NestedInstallerType: portable
+    NestedInstallerFiles:
+      - RelativeFilePath: Start-JDeck.cmd
+        PortableCommandAlias: jdeck-gui
+    InstallerUrl: https://github.com/ruY9527/JDeck/releases/download/v1.0.0/JDeck_1.0.0_x86_64-pc-windows-msvc_portable_0a9c5d171458.zip
+    InstallerSha256: 4096304E21D36B2FCEA25DBE11BB4B3BA84EDDA95B67A6DB936E2252B3A5E05B
+ManifestType: singleton
+ManifestVersion: 1.6.0

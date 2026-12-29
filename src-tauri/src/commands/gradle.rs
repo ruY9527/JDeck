@@ -1,4 +1,4 @@
-use super::{blocking, notify, profile_home};
+use super::{blocking, notify, profile_home, shim_source};
 use jdeck_core::{
     config::ConfigStore,
     gradle::{GradleCacheDir, GradleCatalogEntry, GradleInstall, GradleProgress, GradleStatus},
