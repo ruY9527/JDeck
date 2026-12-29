@@ -79,6 +79,8 @@ export interface ProjectInspection {
   wrapper_hint?: string | null;
   declared_maven?: string | null;
   declared_gradle?: string | null;
+  wrapper_maven_version?: string | null;
+  wrapper_gradle_version?: string | null;
 }
 export interface ProjectListItem {
   binding: { path: string; jdk_id: string; maven_id: string | null; gradle_id: string | null };

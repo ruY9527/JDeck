@@ -1,19 +1,12 @@
-use super::{activate, blocking, notify, profile_home, shim_source};
+use super::{blocking, notify, profile_home, shim_source};
 use jdeck_core::{
     config::ConfigStore,
-    gradle::{GradleCacheDir, GradleCatalogEntry, GradleInstall, GradleProgress, GradleStatus},
     jvm::JvmProcess,
-    maven::{
-        MavenBackup, MavenCatalogEntry, MavenInstall, MavenProgress, MavenStaleReport, MavenStatus,
-        MirrorPreset,
-    },
     model::Config,
-    projects::{ProjectInspection, ProjectListItem},
-    scan::{self, ScanReport},
     snapshot::{ApplyOptions, ApplyResult, Snapshot, SnapshotPreview},
     updater::UpdateCheckResult,
 };
-use tauri::{Emitter, Manager};
+use tauri::Manager;
 
 #[tauri::command]
 pub async fn check_for_updates(app: tauri::AppHandle) -> Result<UpdateCheckResult, String> {

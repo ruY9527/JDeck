@@ -12,20 +12,7 @@ pub use projects::*;
 pub use system::*;
 pub use terminal::*;
 
-use jdeck_core::{
-    config::ConfigStore,
-    gradle::{GradleCacheDir, GradleCatalogEntry, GradleInstall, GradleProgress, GradleStatus},
-    jvm::JvmProcess,
-    maven::{
-        MavenBackup, MavenCatalogEntry, MavenInstall, MavenProgress, MavenStaleReport, MavenStatus,
-        MirrorPreset,
-    },
-    model::Config,
-    projects::{ProjectInspection, ProjectListItem},
-    scan::{self, ScanReport},
-    snapshot::{ApplyOptions, ApplyResult, Snapshot, SnapshotPreview},
-    updater::UpdateCheckResult,
-};
+use jdeck_core::{config::ConfigStore, model::Config};
 use tauri::{Emitter, Manager};
 
 pub(crate) async fn blocking<T: Send + 'static>(

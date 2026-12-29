@@ -6,6 +6,23 @@ JDeck 的全部版本演进。格式参考 [Keep a Changelog](https://keepachang
 
 ---
 
+## [1.1.0] - 2026-12-29
+
+> Wrapper 精确版本解析、`.sdkmanrc` 只读兼容、Maven `toolchains.xml` / IDEA 片段导出与 `src-tauri` 警告清零。
+
+### 新增
+
+- **M33 · `src-tauri` 警告清零与 Wrapper 精确版本解析**
+  - 精简 `src-tauri/src/commands/{mod,jdk,maven,gradle,projects,system,terminal}.rs` 导入头，消除 `v1.0.0` 构建时的全部 14 条 `unused_imports` 警告。
+  - `projects.rs` 的 `ProjectInspection` 新增 `wrapper_maven_version` / `wrapper_gradle_version`（`#[serde(default)]`）。
+- **M34 · `.sdkmanrc` 只读兼容与 IDE 工具链片段导出**
+  - `selection.rs` 新增 `.sdkmanrc` 只读兜底解析（支持 `#` 注释与 `21.0.2-tem` 厂商后缀剥离，绝不改写用户文件）。
+  - `Installed.tsx` 新增一键复制 Maven `toolchains.xml` 与 IntelliJ IDEA `misc.xml` 语言级别片段，双语词条同步对齐。
+- **M35 · 文档与版本统一**
+  - 新增 [`plan/V1_1_PLAN.md`](plan/V1_1_PLAN.md)，全仓版本统一升至 `1.1.0`。
+
+---
+
 ## [1.0.0] - 2026-12-28
 
 > **JDeck 首个正式稳定版（GA）**：冻结 `1.x` 配置、`.jdeck.json`、脱敏快照与 CLI 契约，完整交付 JDK / Maven / Gradle 三套多版本管理、跨平台终端接入、进程雷达与全双语界面。

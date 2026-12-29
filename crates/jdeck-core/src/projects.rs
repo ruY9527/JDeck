@@ -25,6 +25,10 @@ pub struct ProjectInspection {
     pub declared_maven: Option<String>,
     #[serde(default)]
     pub declared_gradle: Option<String>,
+    #[serde(default)]
+    pub wrapper_maven_version: Option<String>,
+    #[serde(default)]
+    pub wrapper_gradle_version: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
@@ -257,7 +261,7 @@ pub fn inspect_project(dir: impl AsRef<Path>) -> Result<ProjectInspection> {
     } else {
         (None, None)
     };
-    let wrapper_hint = detect_wrapper(&path);
+    let (wrapper_hint, wrapper_maven_version, wrapper_gradle_version) = detect_wrapper(&path);
     Ok(ProjectInspection {
         name: path
             .file_name()
@@ -277,10 +281,15 @@ pub fn inspect_project(dir: impl AsRef<Path>) -> Result<ProjectInspection> {
         wrapper_hint,
         declared_maven,
         declared_gradle,
+        wrapper_maven_version,
+        wrapper_gradle_version,
     })
 }
 
-fn detect_wrapper(project: &Path) -> Option<String> {
+fn detect_wrapper(project: &Path) -> (Option<String>, Option<String>, Option<String>) {
+    let mut gradle_ver = None;
+    let mut maven_ver = None;
+    let mut hint = None;
     let gradle_props = project.join("gradle/wrapper/gradle-wrapper.properties");
     if gradle_props.is_file() {
         if let Ok(text) = fs::read_to_string(&gradle_props) {
@@ -294,13 +303,17 @@ fn detect_wrapper(project: &Path) -> Option<String> {
                             .take_while(|c| c.is_ascii_digit() || *c == '.')
                             .collect();
                         if !version.is_empty() {
-                            return Some(format!("gradlew {version}"));
+                            gradle_ver = Some(version.clone());
+                            hint = Some(format!("gradlew {version}"));
+                            break;
                         }
                     }
                 }
             }
         }
-        return Some("gradlew".into());
+        if hint.is_none() {
+            hint = Some("gradlew".into());
+        }
     }
     let maven_props = project.join(".mvn/wrapper/maven-wrapper.properties");
     if maven_props.is_file() {
@@ -315,15 +328,21 @@ fn detect_wrapper(project: &Path) -> Option<String> {
                             .take_while(|c| c.is_ascii_digit() || *c == '.')
                             .collect();
                         if !version.is_empty() {
-                            return Some(format!("mvnw {version}"));
+                            maven_ver = Some(version.clone());
+                            if hint.is_none() {
+                                hint = Some(format!("mvnw {version}"));
+                            }
+                            break;
                         }
                     }
                 }
             }
         }
-        return Some("mvnw".into());
+        if hint.is_none() {
+            hint = Some("mvnw".into());
+        }
     }
-    None
+    (hint, maven_ver, gradle_ver)
 }
 
 pub fn list_projects(store: &ConfigStore) -> Result<Vec<ProjectListItem>> {

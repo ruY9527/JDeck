@@ -1,17 +1,9 @@
-use super::{activate, blocking, notify, profile_home, shim_source};
+use super::{blocking, notify, profile_home};
 use jdeck_core::{
     config::ConfigStore,
     gradle::{GradleCacheDir, GradleCatalogEntry, GradleInstall, GradleProgress, GradleStatus},
-    jvm::JvmProcess,
-    maven::{
-        MavenBackup, MavenCatalogEntry, MavenInstall, MavenProgress, MavenStaleReport, MavenStatus,
-        MirrorPreset,
-    },
+    maven::MirrorPreset,
     model::Config,
-    projects::{ProjectInspection, ProjectListItem},
-    scan::{self, ScanReport},
-    snapshot::{ApplyOptions, ApplyResult, Snapshot, SnapshotPreview},
-    updater::UpdateCheckResult,
 };
 use tauri::{Emitter, Manager};
 

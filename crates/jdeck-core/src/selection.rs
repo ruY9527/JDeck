@@ -80,6 +80,30 @@ struct LocalConfig {
     gradle_version: Option<String>,
 }
 
+fn parse_sdkmanrc_value(text: &str, key: &str) -> Option<String> {
+    for line in text.lines() {
+        let line = line.split('#').next().unwrap_or("").trim();
+        let Some((k, v)) = line.split_once('=') else {
+            continue;
+        };
+        if k.trim() == key {
+            let raw = v.trim();
+            if raw.is_empty() {
+                return None;
+            }
+            // Strip SDKMAN vendor suffix like "21.0.2-tem" -> "21.0.2"
+            let clean: String = raw
+                .chars()
+                .take_while(|c| c.is_ascii_digit() || *c == '.' || *c == '+' || *c == '_')
+                .collect();
+            if !clean.is_empty() {
+                return Some(clean);
+            }
+        }
+    }
+    None
+}
+
 pub fn load_config(home: &Path) -> Result<Config> {
     Config::parse(&fs::read(home.join("config.json"))?, home)
 }
@@ -131,6 +155,16 @@ pub fn resolve<'a>(
                     (None, None) => {
                         // A .jdeck.json that declares only maven/gradle fields does not override JDK.
                     }
+                }
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => (),
+            Err(e) => return Err(e.into()),
+        }
+        let sdkman = directory.join(".sdkmanrc");
+        match fs::read_to_string(&sdkman) {
+            Ok(text) => {
+                if let Some(value) = parse_sdkmanrc_value(&text, "java") {
+                    return selected(config, &value, SelectionSource::VersionFile(sdkman));
                 }
             }
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => (),
@@ -691,5 +725,21 @@ mod tests {
         )
         .unwrap();
         assert!(resolve_gradle(&config, &cwd, None).is_err());
+    }
+
+    #[test]
+    fn sdkmanrc_provides_read_only_fallback_with_vendor_suffix_stripped() {
+        let (_temp, config, cwd) = setup();
+        fs::write(
+            cwd.join(".sdkmanrc"),
+            "# team config\njava=21.0.0-tem\nmaven=3.9.9\n",
+        )
+        .unwrap();
+        assert_eq!(
+            parse_sdkmanrc_value("java=21.0.2-tem\n", "java").as_deref(),
+            Some("21.0.2")
+        );
+        fs::write(cwd.join(".sdkmanrc"), "java=21-tem\n").unwrap();
+        assert_eq!(resolve(&config, &cwd, None).unwrap().jdk.id, "jdk21");
     }
 }
