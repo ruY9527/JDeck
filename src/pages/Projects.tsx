@@ -183,18 +183,26 @@ export function Projects() {
         {(() => {
           const wm = item.inspection?.wrapper_maven_version ?? null;
           const wg = item.inspection?.wrapper_gradle_version ?? null;
-          const matchM = wm ? config?.mavens.find((m) => m.version === wm) : undefined;
-          const matchG = wg ? config?.gradles.find((g) => g.version === wg) : undefined;
-          const needM = wm && (!matchM || item.binding.maven_id !== matchM.id);
-          const needG = wg && (!matchG || item.binding.gradle_id !== matchG.id);
-          if (!needM && !needG) return null;
+          const dm = item.inspection?.declared_maven ?? null;
+          const dg = item.inspection?.declared_gradle ?? null;
+          const matchWM = wm ? config?.mavens.find((m) => m.version === wm) : undefined;
+          const matchWG = wg ? config?.gradles.find((g) => g.version === wg) : undefined;
+          const matchDM = dm ? config?.mavens.find((m) => m.version === dm || m.id === dm) : undefined;
+          const matchDG = dg ? config?.gradles.find((g) => g.version === dg || g.id === dg) : undefined;
+          const needWM = wm && (!matchWM || item.binding.maven_id !== matchWM.id);
+          const needWG = wg && (!matchWG || item.binding.gradle_id !== matchWG.id);
+          const needDM = matchDM && item.binding.maven_id !== matchDM.id;
+          const needDG = matchDG && item.binding.gradle_id !== matchDG.id;
+          if (!needWM && !needWG && !needDM && !needDG) return null;
           return <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-border bg-muted/40 p-3 text-xs">
-            {needM && (matchM
-              ? <Button size="sm" variant="outline" disabled={disabled} onClick={() => void bindMaven(item.binding.path, matchM.id)}><WandSparkles />{t("projects.card.alignWrapper", { tool: `Maven ${wm}` })}</Button>
+            {needWM && (matchWM
+              ? <Button size="sm" variant="outline" disabled={disabled} onClick={() => void bindMaven(item.binding.path, matchWM.id)}><WandSparkles />{t("projects.card.alignWrapper", { tool: `Maven ${wm}` })}</Button>
               : <span className="badge text-amber-600">{t("projects.card.wrapperMissing", { tool: `Maven ${wm}` })}</span>)}
-            {needG && (matchG
-              ? <Button size="sm" variant="outline" disabled={disabled} onClick={() => void bindGradle(item.binding.path, matchG.id)}><WandSparkles />{t("projects.card.alignWrapper", { tool: `Gradle ${wg}` })}</Button>
+            {needWG && (matchWG
+              ? <Button size="sm" variant="outline" disabled={disabled} onClick={() => void bindGradle(item.binding.path, matchWG.id)}><WandSparkles />{t("projects.card.alignWrapper", { tool: `Gradle ${wg}` })}</Button>
               : <span className="badge text-amber-600">{t("projects.card.wrapperMissing", { tool: `Gradle ${wg}` })}</span>)}
+            {needDM && <Button size="sm" variant="outline" disabled={disabled} onClick={() => void bindMaven(item.binding.path, matchDM.id)}><WandSparkles />{t("projects.card.alignDeclared", { tool: `Maven ${matchDM.version}` })}</Button>}
+            {needDG && <Button size="sm" variant="outline" disabled={disabled} onClick={() => void bindGradle(item.binding.path, matchDG.id)}><WandSparkles />{t("projects.card.alignDeclared", { tool: `Gradle ${matchDG.version}` })}</Button>}
           </div>;
         })()}
         <div className="mt-4 flex flex-col gap-2 border-t border-border pt-4 sm:flex-row">

@@ -3,6 +3,7 @@ import { listen } from "@tauri-apps/api/event";
 import { ArchiveRestore, Check, Cloud, Database, Download, Gauge, Plus, RefreshCw, ShieldCheck, Trash2, TriangleAlert, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useI18n, type MessageKey } from "@/i18n";
+import { MirrorBenchmark } from "@/components/MirrorBenchmark";
 import { api } from "@/lib/ipc";
 import type { GradleBackup, GradleCacheDir, GradleCatalogEntry, GradleInstall, GradleProgress, GradleStatus, MirrorPreset } from "@/lib/types";
 import { useDeck } from "@/stores/deck";
@@ -269,6 +270,10 @@ export function GradlePanel() {
               <span className="mt-2 block break-all text-xs leading-5 text-muted-foreground">{t(preset.description)}</span>
             </button>)}
           </div>
+          <MirrorBenchmark disabled={disabled || status.preset === "custom"} onSelect={(preset) => {
+            const match = presets.find((item) => item.id === preset);
+            if (match) void apply(preset, match.name);
+          }} />
           <div className="mt-4 space-y-2">
             <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{t("gradle.preset.current")}</p>
             {status.repositories.length === 0

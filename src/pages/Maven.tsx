@@ -3,6 +3,7 @@ import { listen } from "@tauri-apps/api/event";
 import { ArchiveRestore, Check, Cloud, Database, Download, FolderOpen, Plus, RefreshCw, ShieldCheck, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useI18n, type MessageKey } from "@/i18n";
+import { MirrorBenchmark } from "@/components/MirrorBenchmark";
 import { api } from "@/lib/ipc";
 import type { MavenBackup, MavenCatalogEntry, MavenInstall, MavenProgress, MavenStaleReport, MavenStatus, MirrorPreset } from "@/lib/types";
 import { useDeck } from "@/stores/deck";
@@ -283,6 +284,10 @@ export function MavenPanel() {
               <span className="mt-2 block break-all text-xs leading-5 text-muted-foreground">{t(preset.description)}</span>
             </button>)}
           </div>
+          <MirrorBenchmark disabled={disabled} onSelect={(preset) => {
+            const match = presets.find((item) => item.id === preset);
+            if (match) void update(`mirror:${preset}`, preset, null, t("maven.notice.switched", { name: t(match.name) }));
+          }} />
           <div className="mt-4 space-y-2">
             <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{t("maven.mirror.current")}</p>
             {status.mirrors.length === 0 ? <p className="text-sm text-muted-foreground">{t("maven.mirror.empty")}</p> : status.mirrors.map((mirror, index) => (

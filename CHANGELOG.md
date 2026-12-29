@@ -6,6 +6,22 @@ JDeck 的全部版本演进。格式参考 [Keep a Changelog](https://keepachang
 
 ---
 
+## [1.3.0] - 2026-12-29
+
+> 镜像测速桌面端 UI 闭环、进程雷达内存排序与 Projects 一键按 `.jdeck.json` 对齐。
+
+### 新增
+
+- **M39 · 镜像测速桌面端 UI 闭环**
+  - 新增可复用组件 [`MirrorBenchmark.tsx`](src/components/MirrorBenchmark.tsx)（按需点击触发、零后台定时器、仅展示推荐与显式应用回调），接入 `Maven.tsx` 与 `Gradle.tsx`。
+- **M40 · 进程雷达内存排序 & Projects 对齐 `.jdeck.json`**
+  - [`Processes.tsx`](src/pages/Processes.tsx) 新增「默认排序 / 按内存降序」切换。
+  - [`Projects.tsx`](src/pages/Projects.tsx) 新增「按 `.jdeck.json` 对齐」按钮。
+- **M41 · 版本与文档对齐**
+  - 新增 [`plan/V1_3_PLAN.md`](plan/V1_3_PLAN.md)，全仓版本统一升至 `1.3.0`。
+
+---
+
 ## [1.2.0] - 2026-12-29
 
 > `.sdkmanrc` 三件套全对称、Projects Wrapper 精确联动与漂移感知、Installed 导出面板重构、只读镜像测速与 `jdeck-cli doctor --strict`。
