@@ -38,21 +38,32 @@ pub(crate) fn current(config: &jdeck_core::model::Config) -> Result<(), CliError
     Ok(())
 }
 
-pub(crate) fn doctor_report(store: &ConfigStore, json: bool) -> Result<(), CliError> {
+pub(crate) fn doctor_report(store: &ConfigStore, json: bool, strict: bool) -> Result<(), CliError> {
     let report = doctor::diagnose(store, &profile_home()?)?;
     if json {
         println!("{}", doctor::report_to_pretty_json(&report)?);
-        return Ok(());
+    } else {
+        println!("score={}", report.score);
+        for check in &report.checks {
+            let status = match check.status {
+                Status::Passed => "passed",
+                Status::Warning => "warning",
+                Status::Error => "error",
+            };
+            println!("[{status}] {}: {}", check.id, check.title);
+            println!("  {}", check.detail);
+        }
     }
-    println!("score={}", report.score);
-    for check in report.checks {
-        let status = match check.status {
-            Status::Passed => "passed",
-            Status::Warning => "warning",
-            Status::Error => "error",
-        };
-        println!("[{status}] {}: {}", check.id, check.title);
-        println!("  {}", check.detail);
+    let has_error = report
+        .checks
+        .iter()
+        .any(|check| matches!(check.status, Status::Error));
+    let has_warning = report
+        .checks
+        .iter()
+        .any(|check| matches!(check.status, Status::Warning));
+    if has_error || (strict && has_warning) {
+        return Err(CliError::runtime("doctor checks did not pass"));
     }
     Ok(())
 }

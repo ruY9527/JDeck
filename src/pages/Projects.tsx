@@ -167,8 +167,8 @@ export function Projects() {
               <h2 className="break-all">{name}</h2>
               <span className="badge">{item.inspection ? t(buildLabels[item.inspection.build_system]) : t("projects.card.unavailable")}</span>
               {item.inspection?.wrapper_hint && <span className="badge">{t("projects.card.wrapper", { hint: item.inspection.wrapper_hint })}</span>}
-              {item.inspection?.declared_maven && <span className="badge">{t("projects.card.declaredMaven", { version: item.inspection.declared_maven })}</span>}
-              {item.inspection?.declared_gradle && <span className="badge">{t("projects.card.declaredGradle", { version: item.inspection.declared_gradle })}</span>}
+              {item.inspection?.declared_maven && <span className={`badge ${item.binding.maven_id && config?.mavens.find((m) => m.id === item.binding.maven_id)?.version !== item.inspection.declared_maven ? "text-amber-600" : ""}`}>{t("projects.card.declaredMaven", { version: item.inspection.declared_maven })}</span>}
+              {item.inspection?.declared_gradle && <span className={`badge ${item.binding.gradle_id && config?.gradles.find((g) => g.id === item.binding.gradle_id)?.version !== item.inspection.declared_gradle ? "text-amber-600" : ""}`}>{t("projects.card.declaredGradle", { version: item.inspection.declared_gradle })}</span>}
               <span className={`badge ${item.recommendation_status === "mismatch" || item.recommendation_status === "missing_jdk" || !item.directory_exists ? "text-destructive" : ""}`}>{t(statusKey(item))}</span>
             </div>
             <p className="mt-2 break-all text-xs text-muted-foreground">{item.binding.path}</p>
@@ -180,6 +180,23 @@ export function Projects() {
           <span>{t("projects.card.missingRecommended", { major: recommended })}</span>
           <Button size="sm" variant="outline" onClick={() => openDownload(recommended)}><Download />{t("projects.card.downloadMajor", { major: recommended })}</Button>
         </div>}
+        {(() => {
+          const wm = item.inspection?.wrapper_maven_version ?? null;
+          const wg = item.inspection?.wrapper_gradle_version ?? null;
+          const matchM = wm ? config?.mavens.find((m) => m.version === wm) : undefined;
+          const matchG = wg ? config?.gradles.find((g) => g.version === wg) : undefined;
+          const needM = wm && (!matchM || item.binding.maven_id !== matchM.id);
+          const needG = wg && (!matchG || item.binding.gradle_id !== matchG.id);
+          if (!needM && !needG) return null;
+          return <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-border bg-muted/40 p-3 text-xs">
+            {needM && (matchM
+              ? <Button size="sm" variant="outline" disabled={disabled} onClick={() => void bindMaven(item.binding.path, matchM.id)}><WandSparkles />{t("projects.card.alignWrapper", { tool: `Maven ${wm}` })}</Button>
+              : <span className="badge text-amber-600">{t("projects.card.wrapperMissing", { tool: `Maven ${wm}` })}</span>)}
+            {needG && (matchG
+              ? <Button size="sm" variant="outline" disabled={disabled} onClick={() => void bindGradle(item.binding.path, matchG.id)}><WandSparkles />{t("projects.card.alignWrapper", { tool: `Gradle ${wg}` })}</Button>
+              : <span className="badge text-amber-600">{t("projects.card.wrapperMissing", { tool: `Gradle ${wg}` })}</span>)}
+          </div>;
+        })()}
         <div className="mt-4 flex flex-col gap-2 border-t border-border pt-4 sm:flex-row">
           <select aria-label={t("projects.card.jdkAria", { name })} className="field min-w-0 flex-1" value={item.binding.jdk_id} disabled={disabled || !item.directory_exists} onChange={(event) => void bind(item.binding.path, event.target.value)}>
             {!item.bound_jdk && <option value={item.binding.jdk_id}>{t("projects.card.missingBinding", { id: item.binding.jdk_id })}</option>}

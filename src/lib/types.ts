@@ -229,4 +229,5 @@ export interface DoctorCheck {
   detail_key?: string;
   params?: Record<string, string>;
 }
+export interface MirrorProbeResult { preset: MirrorPreset; url: string; reachable: boolean; latency_ms: number | null; status_code: number | null; error: string | null }
 export interface DoctorReport { score: number; checks: DoctorCheck[]; backups: string[] }

@@ -16,6 +16,8 @@ pub mod jvm;
 pub mod management;
 #[cfg(feature = "manager")]
 pub mod maven;
+#[cfg(feature = "downloads")]
+pub mod mirror_probe;
 pub mod model;
 #[cfg(feature = "manager")]
 pub mod platform;

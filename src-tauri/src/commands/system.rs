@@ -2,6 +2,7 @@ use super::{blocking, notify, profile_home, shim_source};
 use jdeck_core::{
     config::ConfigStore,
     jvm::JvmProcess,
+    mirror_probe::MirrorProbeResult,
     model::Config,
     snapshot::{ApplyOptions, ApplyResult, Snapshot, SnapshotPreview},
     updater::UpdateCheckResult,
@@ -133,6 +134,16 @@ pub async fn doctor_fix(app: tauri::AppHandle, id: String) -> Result<Config, Str
     notify(&app, &config);
     Ok(config)
 }
+#[tauri::command]
+pub async fn bench_mirrors(app: tauri::AppHandle) -> Result<Vec<MirrorProbeResult>, String> {
+    let store = app.state::<ConfigStore>().inner().clone();
+    blocking(move || {
+        let config = store.load()?;
+        Ok(jdeck_core::mirror_probe::bench_mirrors(&config.proxy))
+    })
+    .await
+}
+
 #[tauri::command]
 pub async fn restore_environment(app: tauri::AppHandle, backup: String) -> Result<Config, String> {
     let store = app.state::<ConfigStore>().inner().clone();

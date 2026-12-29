@@ -224,6 +224,16 @@ pub fn resolve_maven<'a>(
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => (),
             Err(e) => return Err(e.into()),
         }
+        let sdkman = directory.join(".sdkmanrc");
+        match fs::read_to_string(&sdkman) {
+            Ok(text) => {
+                if let Some(value) = parse_sdkmanrc_value(&text, "maven") {
+                    return select_maven(config, &value);
+                }
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => (),
+            Err(e) => return Err(e.into()),
+        }
     }
     if let Some(project) = config
         .projects
@@ -287,6 +297,16 @@ pub fn resolve_gradle<'a>(
                         )));
                     }
                     (None, None) => (),
+                }
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => (),
+            Err(e) => return Err(e.into()),
+        }
+        let sdkman = directory.join(".sdkmanrc");
+        match fs::read_to_string(&sdkman) {
+            Ok(text) => {
+                if let Some(value) = parse_sdkmanrc_value(&text, "gradle") {
+                    return select_gradle(config, &value);
                 }
             }
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => (),
@@ -729,15 +749,29 @@ mod tests {
 
     #[test]
     fn sdkmanrc_provides_read_only_fallback_with_vendor_suffix_stripped() {
-        let (_temp, config, cwd) = setup();
+        let (temp, mut config, cwd) = setup();
+        config.mavens = vec![maven("maven-3.9.9", "3.9.9", temp.path())];
+        config.gradles = vec![GradleInstall {
+            id: "gradle-8.10.2".into(),
+            name: "Gradle 8.10.2".into(),
+            version: "8.10.2".into(),
+            path: temp.path().join("gradle-8.10.2"),
+            source: crate::model::GradleSource::Managed,
+            size_bytes: 0,
+        }];
         fs::write(
             cwd.join(".sdkmanrc"),
-            "# team config\njava=21.0.0-tem\nmaven=3.9.9\n",
+            "# team config\njava=21.0.0-tem\nmaven=3.9.9\ngradle=8.10.2\n",
         )
         .unwrap();
         assert_eq!(
             parse_sdkmanrc_value("java=21.0.2-tem\n", "java").as_deref(),
             Some("21.0.2")
+        );
+        assert_eq!(resolve_maven(&config, &cwd, None).unwrap().version, "3.9.9");
+        assert_eq!(
+            resolve_gradle(&config, &cwd, None).unwrap().version,
+            "8.10.2"
         );
         fs::write(cwd.join(".sdkmanrc"), "java=21-tem\n").unwrap();
         assert_eq!(resolve(&config, &cwd, None).unwrap().jdk.id, "jdk21");

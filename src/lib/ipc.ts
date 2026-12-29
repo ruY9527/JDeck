@@ -80,5 +80,6 @@ export const api = {
   applySnapshot: (json: string, options: { applyMirrors: boolean; applyPreferences: boolean; activateMatching: boolean }) => call<SnapshotApplyResult>("apply_snapshot", { json, options }),
   doctor: () => call<DoctorReport>("doctor_report"),
   doctorFix: (id: string) => call<Config>("doctor_fix", { id }),
+  benchMirrors: () => call<import("./types").MirrorProbeResult[]>("bench_mirrors"),
   restoreEnvironment: (backup: string) => call<Config>("restore_environment", { backup }),
 };

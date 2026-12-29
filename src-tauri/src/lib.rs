@@ -119,6 +119,7 @@ pub fn run() {
             commands::search_packages,
             commands::doctor_report,
             commands::doctor_fix,
+            commands::bench_mirrors,
             commands::restore_environment,
             jobs::download_jobs,
             jobs::start_download,

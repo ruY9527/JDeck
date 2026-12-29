@@ -1,50 +1,70 @@
-import { useEffect, useState } from "react";
-import { AlertTriangle, Check, Coffee, Copy, FolderInput, FolderOpen, HardDrive, LoaderCircle, Play, RefreshCw, Trash2 } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { AlertTriangle, Check, ChevronDown, ChevronUp, Coffee, Copy, FolderInput, FolderOpen, HardDrive, LoaderCircle, Play, RefreshCw, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { TerminalConnection } from "@/components/TerminalConnection";
 import { useI18n } from "@/i18n";
 import type { Jdk } from "@/lib/types";
 import { useDeck } from "@/stores/deck";
 
+type ExportKind = "vscode" | "gradle" | "sh" | "pwsh" | "cmd" | "toolchains" | "idea";
+
 export function Installed() {
   const { config, busy, warnings, refresh, importJdk, chooseDirectory, activate, removeJdk, openDirectory, verifyJava, setError } = useDeck();
   const { t } = useI18n();
   const [path, setPath] = useState("");
   const [copied, setCopied] = useState(false);
-  const [copiedVsCode, setCopiedVsCode] = useState(false);
-  const [copiedGradleHome, setCopiedGradleHome] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [exportKind, setExportKind] = useState<ExportKind>("vscode");
   const [copiedExport, setCopiedExport] = useState(false);
-  const [copiedToolchains, setCopiedToolchains] = useState(false);
-  const [copiedIdea, setCopiedIdea] = useState(false);
   const [verification, setVerification] = useState("");
   const [deleting, setDeleting] = useState<Jdk | null>(null);
   const jdks = config?.jdks ?? [];
   const active = jdks.find((jdk) => jdk.id === config?.global_jdk_id);
-  useEffect(() => { setVerification(""); setCopied(false); setCopiedVsCode(false); setCopiedGradleHome(false); setCopiedExport(false); setCopiedToolchains(false); setCopiedIdea(false); }, [active?.id]);
+  useEffect(() => { setVerification(""); setCopied(false); setCopiedExport(false); }, [active?.id]);
+
+  const exportSnippet = useMemo(() => {
+    if (!active) return "";
+    switch (exportKind) {
+      case "vscode": {
+        const runtimes = jdks.map((jdk) => ({
+          name: jdk.major_version === 8 ? "JavaSE-1.8" : `JavaSE-${jdk.major_version}`,
+          path: jdk.path,
+          default: jdk.id === active.id,
+        }));
+        return JSON.stringify({ "java.configuration.runtimes": runtimes }, null, 2);
+      }
+      case "gradle":
+        return `org.gradle.java.home=${active.path.replace(/\\/g, "/")}`;
+      case "sh":
+        return `export JAVA_HOME="${active.path}"`;
+      case "pwsh":
+        return `$env:JAVA_HOME = '${active.path}'`;
+      case "cmd":
+        return `set "JAVA_HOME=${active.path}"`;
+      case "toolchains": {
+        const entries = jdks.map((jdk) => `  <toolchain>\n    <type>jdk</type>\n    <provides>\n      <version>${jdk.major_version === 8 ? "1.8" : jdk.major_version}</version>\n      <vendor>${jdk.vendor}</vendor>\n    </provides>\n    <configuration>\n      <jdkHome>${jdk.path}</jdkHome>\n    </configuration>\n  </toolchain>`).join("\n");
+        return `<toolchains>\n${entries}\n</toolchains>`;
+      }
+      case "idea": {
+        const level = active.major_version === 8 ? "JDK_1_8" : `JDK_${active.major_version}`;
+        return `<component name="ProjectRootManager" version="2" languageLevel="${level}" project-jdk-name="${active.major_version}" project-jdk-type="JavaSDK" />`;
+      }
+    }
+  }, [active, exportKind, jdks]);
+
   const copy = async () => { if (!active) return; try { await navigator.clipboard.writeText(active.path); setCopied(true); window.setTimeout(() => setCopied(false), 1800); } catch (error) { setError(String(error)); } };
-  const copyGradleHome = async () => { if (!active) return; try { await navigator.clipboard.writeText(`org.gradle.java.home=${active.path.replace(/\\/g, "/")}`); setCopiedGradleHome(true); window.setTimeout(() => setCopiedGradleHome(false), 1800); } catch (error) { setError(String(error)); } };
-  const copyShellExport = async () => { if (!active) return; try { await navigator.clipboard.writeText(`export JAVA_HOME="${active.path}"`); setCopiedExport(true); window.setTimeout(() => setCopiedExport(false), 1800); } catch (error) { setError(String(error)); } };
-  const copyToolchains = async () => {
-    const entries = jdks.map((jdk) => `  <toolchain>\n    <type>jdk</type>\n    <provides>\n      <version>${jdk.major_version === 8 ? "1.8" : jdk.major_version}</version>\n      <vendor>${jdk.vendor}</vendor>\n    </provides>\n    <configuration>\n      <jdkHome>${jdk.path}</jdkHome>\n    </configuration>\n  </toolchain>`).join("\n");
-    const xml = `<toolchains>\n${entries}\n</toolchains>`;
-    try { await navigator.clipboard.writeText(xml); setCopiedToolchains(true); window.setTimeout(() => setCopiedToolchains(false), 1800); } catch (error) { setError(String(error)); }
-  };
-  const copyIdeaMisc = async () => {
-    if (!active) return;
-    const level = active.major_version === 8 ? "JDK_1_8" : `JDK_${active.major_version}`;
-    const xml = `<component name="ProjectRootManager" version="2" languageLevel="${level}" project-jdk-name="${active.major_version}" project-jdk-type="JavaSDK" />`;
-    try { await navigator.clipboard.writeText(xml); setCopiedIdea(true); window.setTimeout(() => setCopiedIdea(false), 1800); } catch (error) { setError(String(error)); }
-  };
-  const copyVsCode = async () => {
-    const runtimes = jdks.map((jdk) => ({
-      name: jdk.major_version === 8 ? "JavaSE-1.8" : `JavaSE-${jdk.major_version}`,
-      path: jdk.path,
-      default: jdk.id === active?.id,
-    }));
-    const snippet = JSON.stringify({ "java.configuration.runtimes": runtimes }, null, 2);
-    try { await navigator.clipboard.writeText(snippet); setCopiedVsCode(true); window.setTimeout(() => setCopiedVsCode(false), 1800); }
-    catch (error) { setError(String(error)); }
-  };
+  const copySnippet = async () => { if (!exportSnippet) return; try { await navigator.clipboard.writeText(exportSnippet); setCopiedExport(true); window.setTimeout(() => setCopiedExport(false), 1800); } catch (error) { setError(String(error)); } };
+
+  const exportTabs: { id: ExportKind; label: string }[] = [
+    { id: "vscode", label: "VS Code" },
+    { id: "gradle", label: "Gradle" },
+    { id: "sh", label: "sh / zsh" },
+    { id: "pwsh", label: "PowerShell" },
+    { id: "cmd", label: "CMD" },
+    { id: "toolchains", label: "toolchains.xml" },
+    { id: "idea", label: "IDEA misc.xml" },
+  ];
+
   return <div>
     {config?.current_link_warning && <div role="status" className="mb-5 flex gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm"><AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600" /><p className="leading-6">{t("installed.current.warning")}</p></div>}
     <header className="page-header">
@@ -67,13 +87,18 @@ export function Installed() {
         <p className="mt-4 break-all font-mono text-xs text-muted-foreground">{active.path}</p>
         <div className="mt-4 flex flex-wrap gap-2">
           <Button variant="outline" size="sm" onClick={() => void copy()}>{copied ? <Check /> : <Copy />}{copied ? t("installed.current.copied") : t("installed.current.copy")}</Button>
-          <Button variant="outline" size="sm" onClick={() => void copyVsCode()}>{copiedVsCode ? <Check /> : <Copy />}{copiedVsCode ? t("installed.current.copiedVsCode") : t("installed.current.copyVsCode")}</Button>
-          <Button variant="outline" size="sm" onClick={() => void copyGradleHome()}>{copiedGradleHome ? <Check /> : <Copy />}{copiedGradleHome ? t("installed.current.copiedGradleHome") : t("installed.current.copyGradleHome")}</Button>
-          <Button variant="outline" size="sm" onClick={() => void copyShellExport()}>{copiedExport ? <Check /> : <Copy />}{copiedExport ? t("installed.current.copiedShellExport") : t("installed.current.copyShellExport")}</Button>
-          <Button variant="outline" size="sm" onClick={() => void copyToolchains()}>{copiedToolchains ? <Check /> : <Copy />}{copiedToolchains ? t("installed.current.copiedToolchains") : t("installed.current.copyToolchains")}</Button>
-          <Button variant="outline" size="sm" onClick={() => void copyIdeaMisc()}>{copiedIdea ? <Check /> : <Copy />}{copiedIdea ? t("installed.current.copiedIdeaMisc") : t("installed.current.copyIdeaMisc")}</Button>
           <Button variant="outline" size="sm" disabled={busy} onClick={async () => { const result = await verifyJava(); if (result) setVerification(result); }}><Play />{t("installed.current.verify")}</Button>
+          <Button variant="outline" size="sm" onClick={() => setExportOpen((prev) => !prev)}>
+            {exportOpen ? <ChevronUp /> : <ChevronDown />}{t("installed.current.exportToggle")}
+          </Button>
         </div>
+        {exportOpen && <div className="mt-4 space-y-3 rounded-xl border border-border bg-background/80 p-4">
+          <div className="flex flex-wrap gap-2">
+            {exportTabs.map((tab) => <button key={tab.id} type="button" className={`badge cursor-pointer ${exportKind === tab.id ? "bg-primary/15 text-primary" : ""}`} onClick={() => { setExportKind(tab.id); setCopiedExport(false); }}>{tab.label}</button>)}
+          </div>
+          <pre className="max-h-48 overflow-auto rounded-lg bg-muted p-3 text-[11px] leading-5">{exportSnippet}</pre>
+          <Button variant="outline" size="sm" onClick={() => void copySnippet()}>{copiedExport ? <Check /> : <Copy />}{copiedExport ? t("installed.current.copied") : t("installed.current.copySnippet")}</Button>
+        </div>}
       </>}
       {verification && <pre className="mt-4 overflow-x-auto rounded-lg bg-background p-3 text-xs">{verification}</pre>}
     </section>

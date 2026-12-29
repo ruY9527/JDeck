@@ -27,8 +27,9 @@ Usage:
   jdeck-cli env [--shell sh|pwsh|cmd]
   jdeck-cli jdk import <dir> | jdk rm <id> [--yes]
   jdeck-cli completions <bash|zsh|pwsh>
+  jdeck-cli mirror bench
   jdeck-cli snapshot export | preview <file> | apply <file> [--mirrors] [--preferences] [--activate]
-  jdeck-cli doctor [--json]
+  jdeck-cli doctor [--json] [--strict]
 
 Commands:
   ls, list              List JDKs with effective/global markers
@@ -56,8 +57,9 @@ Commands:
   jdk import <dir>      Register an existing local JDK directory
   jdk rm <id> [--yes]   Remove a registered JDK (--yes to actually delete)
   completions <shell>   Print shell completions (bash/zsh/pwsh)
+  mirror bench          Measure read-only HTTPS latency for curated mirrors
   snapshot ...          Export, preview or apply a sanitized environment snapshot
-  doctor [--json]       Run read-only diagnostics (optionally as JSON)
+  doctor [--json]       Run read-only diagnostics (--strict fails on warnings)
 
 Selection priority: JDECK_JAVA_VERSION > local version file > project > global.";
 
@@ -207,13 +209,44 @@ fn run() -> Result<(), CliError> {
         }
         "completions" => snapshot_cmd::handle_completions(&arguments)?,
         "snapshot" => snapshot_cmd::handle_snapshot(&arguments)?,
+        "mirror" => {
+            if arguments.as_slice() != ["bench"] {
+                return Err(CliError::usage("Usage: jdeck-cli mirror bench"));
+            }
+            let store = jdeck_core::config::ConfigStore::user_default()?;
+            let config = store.load()?;
+            for item in jdeck_core::mirror_probe::bench_mirrors(&config.proxy) {
+                let latency = item
+                    .latency_ms
+                    .map(|ms| format!("{ms}ms"))
+                    .unwrap_or_else(|| "unreachable".into());
+                println!(
+                    "{}\t{}\t{}",
+                    format_mirror_preset(item.preset),
+                    latency,
+                    item.url
+                );
+            }
+        }
         "doctor" => {
-            let json = match arguments.as_slice() {
-                [] => false,
-                [flag] if flag == "--json" => true,
-                _ => return Err(CliError::usage("Usage: jdeck-cli doctor [--json]")),
-            };
-            jdk::doctor_report(&jdeck_core::config::ConfigStore::user_default()?, json)?;
+            let mut json = false;
+            let mut strict = false;
+            for flag in &arguments {
+                match flag.as_str() {
+                    "--json" => json = true,
+                    "--strict" => strict = true,
+                    _ => {
+                        return Err(CliError::usage(
+                            "Usage: jdeck-cli doctor [--json] [--strict]",
+                        ))
+                    }
+                }
+            }
+            jdk::doctor_report(
+                &jdeck_core::config::ConfigStore::user_default()?,
+                json,
+                strict,
+            )?;
         }
         _ => {
             return Err(CliError::usage(format!(

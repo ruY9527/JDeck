@@ -6,6 +6,24 @@ JDeck 的全部版本演进。格式参考 [Keep a Changelog](https://keepachang
 
 ---
 
+## [1.2.0] - 2026-12-29
+
+> `.sdkmanrc` 三件套全对称、Projects Wrapper 精确联动与漂移感知、Installed 导出面板重构、只读镜像测速与 `jdeck-cli doctor --strict`。
+
+### 新增
+
+- **M36 · 全链路工具链对称闭环**
+  - [`selection.rs`](crates/jdeck-core/src/selection.rs)：`resolve_maven` / `resolve_gradle` 补齐 `.sdkmanrc` 只读兜底（`maven=`、`gradle=`），与 `resolve()` 完全对称。
+  - [`Projects.tsx`](src/pages/Projects.tsx)：消费 `wrapper_maven_version` / `wrapper_gradle_version`，提供「对齐 Wrapper」按钮与缺失提示；当 `.jdeck.json` 声明版本与本地绑定不一致时高亮漂移徽章。
+- **M37 · 导出体验重构与只读镜像源测速**
+  - [`Installed.tsx`](src/pages/Installed.tsx)：英雄卡片收纳为「IDE / 工具链导出」折叠预览面板，统一支持 VS Code JSON、Gradle 属性、`sh` / `pwsh` / `cmd` export、Maven `toolchains.xml` 与 IDEA `misc.xml`。
+  - 新增 [`mirror_probe.rs`](crates/jdeck-core/src/mirror_probe.rs)（`downloads` feature 下编译）：复用系统 `curl` 强制 HTTPS 短超时测速，支持 CLI `jdeck-cli mirror bench` 与桌面端 `bench_mirrors` 命令。
+- **M38 · CI 严格门禁与版本收尾**
+  - `jdeck-cli doctor [--json] [--strict]`：支持在存在 `Warning`（`--strict`）或 `Error` 时返回退出码 `1`。
+  - 新增 [`plan/V1_2_PLAN.md`](plan/V1_2_PLAN.md)，全仓版本统一升至 `1.2.0`。
+
+---
+
 ## [1.1.0] - 2026-12-29
 
 > Wrapper 精确版本解析、`.sdkmanrc` 只读兼容、Maven `toolchains.xml` / IDEA 片段导出与 `src-tauri` 警告清零。
