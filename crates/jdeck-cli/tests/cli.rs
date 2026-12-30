@@ -399,3 +399,87 @@ fn unknown_selectors_fail_on_stderr() {
         assert!(stderr(&output).contains("No installed JDK matches"));
     }
 }
+
+#[test]
+fn json_list_commands_emit_valid_json() {
+    let fixture = Fixture::new();
+    for args in [
+        &["ls", "--json"][..],
+        &["projects", "--json"][..],
+        &["maven", "ls", "--json"][..],
+        &["gradle", "ls", "--json"][..],
+        &["doctor", "--json"][..],
+    ] {
+        let output = fixture.run(args);
+        assert_success(&output);
+        let parsed: serde_json::Value = serde_json::from_str(&stdout(&output))
+            .unwrap_or_else(|e| panic!("invalid JSON for {args:?}: {e}\n{}", stdout(&output)));
+        assert!(parsed.is_array() || parsed.is_object());
+    }
+}
+
+#[test]
+fn doctor_strict_exits_nonzero_on_findings() {
+    let fixture = Fixture::new();
+    let empty_path = fixture.root.join("empty-path-strict");
+    fs::create_dir(&empty_path).unwrap();
+    let output = fixture
+        .command(&fixture.project, &["doctor", "--strict"])
+        .env("PATH", &empty_path)
+        .output()
+        .unwrap();
+    assert_failure(&output);
+    assert!(stdout(&output).contains("score="));
+}
+
+#[test]
+fn env_outputs_shell_specific_exports() {
+    let fixture = Fixture::new();
+    let sh = fixture.run(&["env", "--shell", "sh"]);
+    assert_success(&sh);
+    assert!(stdout(&sh).contains("export JAVA_HOME="));
+    assert!(stdout(&sh).contains("export PATH="));
+
+    let pwsh = fixture.run(&["env", "--shell", "pwsh"]);
+    assert_success(&pwsh);
+    assert!(stdout(&pwsh).contains("$env:JAVA_HOME ="));
+
+    let cmd = fixture.run(&["env", "--shell", "cmd"]);
+    assert_success(&cmd);
+    assert!(stdout(&cmd).contains("set \"JAVA_HOME="));
+}
+
+#[test]
+fn completions_emit_scripts_for_all_shells() {
+    let fixture = Fixture::new();
+    let bash = fixture.run(&["completions", "bash"]);
+    assert_success(&bash);
+    assert!(stdout(&bash).contains("complete -F _jdeck_cli jdeck-cli"));
+
+    let zsh = fixture.run(&["completions", "zsh"]);
+    assert_success(&zsh);
+    assert!(stdout(&zsh).contains("#compdef jdeck-cli"));
+
+    let pwsh = fixture.run(&["completions", "pwsh"]);
+    assert_success(&pwsh);
+    assert!(stdout(&pwsh).contains("Register-ArgumentCompleter"));
+}
+
+#[test]
+fn init_refuses_overwrite_without_force_and_allows_force() {
+    let fixture = Fixture::new();
+    let first = fixture.run(&["init", "--jdk", "17", "--maven", "3.9.9"]);
+    assert_success(&first);
+    let content = fs::read_to_string(fixture.project.join(".jdeck.json")).unwrap();
+    assert!(content.contains("\"java_version\": \"17\""));
+    assert!(content.contains("\"maven_version\": \"3.9.9\""));
+
+    let refused = fixture.run(&["init", "--jdk", "21"]);
+    assert_failure(&refused);
+    assert!(stderr(&refused).contains("--force"));
+
+    let forced = fixture.run(&["init", "--jdk", "21", "--force"]);
+    assert_success(&forced);
+    let updated = fs::read_to_string(fixture.project.join(".jdeck.json")).unwrap();
+    assert!(updated.contains("\"java_version\": \"21\""));
+}

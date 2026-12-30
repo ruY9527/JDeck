@@ -6,6 +6,22 @@ JDeck 的全部版本演进。格式参考 [Keep a Changelog](https://keepachang
 
 ---
 
+## [2.0.0] - 2026-12-30
+
+> **JDeck `v2.0.0` 里程碑版**：零破坏兼容 `config.json` `schema_version = 1`，补齐 `v0.8`–`v1.9` CLI 真实二进制集成测试（**157 Rust + 28 Node 全绿**），通过 `verify-all.ps1` 全量 9 项门禁并交付 `v2.0.0` Windows 绿色便携包。
+
+### 新增
+
+- **M56 · CLI 集成测试覆盖补齐**
+  - [`crates/jdeck-cli/tests/cli.rs`](crates/jdeck-cli/tests/cli.rs) 新增 5 项真实二进制集成测试，覆盖 `ls/projects/maven ls/gradle ls/doctor --json`、`doctor --strict`、`env --shell sh|pwsh|cmd`、`completions bash|zsh|pwsh` 与 `init [--force]`。
+- **M57 · 全量门禁与 `v2.0.0` 便携包**
+  - 通过 `scripts/verify-all.ps1` 全量 9 项离线门禁。
+  - 构建全新 `v2.0.0` Windows x64 Release 绿色便携包，同步 `packaging/scoop/jdeck.json` 与 `packaging/winget/ruY9527.JDeck.yaml`。
+- **M58 · 文档与版本统一**
+  - 新增 [`plan/V2_0_PLAN.md`](plan/V2_0_PLAN.md)，全仓 6 处版本统一升至 `2.0.0`，更新 `README.md`、`README_EN.md`、`plan/PROGRESS.md`。
+
+---
+
 ## [1.9.0] - 2026-12-29
 
 > 全工作区真机回归加固：修复测试导入与 `doctor` 退出码回归，实现 **152 Rust + 28 Node 全绿** 与 `clippy --workspace --all-targets -D warnings` 零警告。

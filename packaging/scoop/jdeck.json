@@ -1,12 +1,12 @@
 {
-  "version": "1.6.0",
+  "version": "2.0.0",
   "description": "Cross-platform Java, Maven and Gradle environment manager built with Tauri v2, Rust and React.",
   "homepage": "https://github.com/ruY9527/JDeck",
   "license": "MIT",
   "architecture": {
     "64bit": {
-      "url": "https://github.com/ruY9527/JDeck/releases/download/v1.0.0/JDeck_1.0.0_x86_64-pc-windows-msvc_portable_0a9c5d171458.zip",
-      "hash": "4096304e21d36b2fcea25dbe11bb4b3ba84edda95b67a6db936e2252b3a5e05b"
+      "url": "https://github.com/ruY9527/JDeck/releases/download/v2.0.0/JDeck_2.0.0_x86_64-pc-windows-msvc_portable_740c2f380629.zip",
+      "hash": "62e0718f7f142bdcd1e410eb3f41fe2bfabcd12227dadef3658b8dac9d68ce25"
     }
   },
   "bin": [

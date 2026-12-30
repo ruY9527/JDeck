@@ -11,3 +11,6 @@ path = "src/main.rs"
 
 [dependencies]
 jdeck-core = { path = "../jdeck-core" }
+
+[dev-dependencies]
+serde_json.workspace = true

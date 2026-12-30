@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.singleton.1.6.0.schema.json
 PackageIdentifier: ruY9527.JDeck
-PackageVersion: 1.0.0
+PackageVersion: 2.0.0
 PackageLocale: en-US
 Publisher: ruY9527
 PublisherUrl: https://github.com/ruY9527
@@ -15,7 +15,7 @@ Installers:
     NestedInstallerFiles:
       - RelativeFilePath: Start-JDeck.cmd
         PortableCommandAlias: jdeck-gui
-    InstallerUrl: https://github.com/ruY9527/JDeck/releases/download/v1.0.0/JDeck_1.0.0_x86_64-pc-windows-msvc_portable_0a9c5d171458.zip
-    InstallerSha256: 4096304E21D36B2FCEA25DBE11BB4B3BA84EDDA95B67A6DB936E2252B3A5E05B
+    InstallerUrl: https://github.com/ruY9527/JDeck/releases/download/v2.0.0/JDeck_2.0.0_x86_64-pc-windows-msvc_portable_740c2f380629.zip
+    InstallerSha256: 62E0718F7F142BDCD1E410EB3F41FE2BFABCD12227DADEF3658B8DAC9D68CE25
 ManifestType: singleton
 ManifestVersion: 1.6.0
