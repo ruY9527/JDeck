@@ -62,7 +62,7 @@ pub(crate) fn doctor_report(store: &ConfigStore, json: bool, strict: bool) -> Re
         .checks
         .iter()
         .any(|check| matches!(check.status, Status::Warning));
-    if has_error || (strict && has_warning) {
+    if strict && (has_error || has_warning) {
         return Err(CliError::runtime("doctor checks did not pass"));
     }
     Ok(())

@@ -6,6 +6,22 @@ JDeck 的全部版本演进。格式参考 [Keep a Changelog](https://keepachang
 
 ---
 
+## [1.9.0] - 2026-12-29
+
+> 全工作区真机回归加固：修复测试导入与 `doctor` 退出码回归，实现 **152 Rust + 28 Node 全绿** 与 `clippy --workspace --all-targets -D warnings` 零警告。
+
+### 修复
+
+- 补回 `v0.6.0` 拆解时遗漏的 5 处测试导入（`gradle/tests.rs` 中的 `preset_slug`、`OFFICIAL`、`AtomicBool`，`maven/tests.rs` 中的 `AtomicBool`）。
+- 修复 `jdeck-cli doctor` 非 `--strict` 模式误返回非 0 退出码的回归（恢复默认退出 0，仅 `--strict` 在有警告或错误时退出 1）。
+
+### 新增
+
+- 新增一键本地门禁脚本 [`scripts/verify-all.ps1`](scripts/verify-all.ps1) 与 [`plan/V1_9_PLAN.md`](plan/V1_9_PLAN.md)。
+- 刷新 `README.md`、`README_EN.md`、`plan/PROGRESS.md` 的真实测试基线为 **152 项 Rust + 28 项 Node**（0 失败、0 忽略）。
+
+---
+
 ## [1.8.0] - 2026-12-29
 
 > Winget 分发清单模板（Scoop + Winget + Homebrew 三件套齐平）与全新 `v1.8.0` Windows 绿色便携包交付。

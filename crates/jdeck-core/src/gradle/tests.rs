@@ -1,4 +1,6 @@
+use super::script::{preset_slug, OFFICIAL};
 use super::*;
+use std::sync::atomic::AtomicBool;
 
 fn workspace(name: &str) -> (PathBuf, ConfigStore, PathBuf) {
     let root = std::env::temp_dir().join(format!(
