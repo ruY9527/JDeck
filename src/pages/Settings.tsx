@@ -194,8 +194,22 @@ export function Settings() {
     <section className="panel mt-5 space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
+          <h2 className="flex items-center gap-2"><FileJson className="size-4 text-primary" />{t("settings.dirs.title")}</h2>
+          <p className="hint">{t("settings.dirs.hint")}</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" size="sm" variant="outline" onClick={() => void api.openDataDir("home")}>{t("settings.dirs.home")}</Button>
+          <Button type="button" size="sm" variant="outline" onClick={() => void api.openDataDir("backups")}>{t("settings.dirs.backups")}</Button>
+          <Button type="button" size="sm" variant="outline" onClick={() => void api.openDataDir("dumps")}>{t("settings.dirs.dumps")}</Button>
+        </div>
+      </div>
+    </section>
+
+    <section className="panel mt-5 space-y-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
           <h2 className="flex items-center gap-2"><Sparkles className="size-4 text-primary" />{t("about.title")}</h2>
-          <p className="mt-1 text-sm text-muted-foreground">{t("about.currentVersion", { version: available?.current_version ?? "2.0.0" })}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{t("about.currentVersion", { version: available?.current_version ?? "2.1.0" })}</p>
         </div>
         <Button type="button" variant="outline" disabled={false} onClick={() => void (checking ? cancel() : check())}>
           {checking ? <LoaderCircle className="animate-spin" /> : <RefreshCw />}{checking ? t("about.cancel") : t("about.check")}

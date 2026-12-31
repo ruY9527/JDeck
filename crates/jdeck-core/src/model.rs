@@ -20,6 +20,10 @@ pub struct Jdk {
     pub path: PathBuf,
     pub source: JdkSource,
     pub size_bytes: u64,
+    #[serde(default)]
+    pub alias: Option<String>,
+    #[serde(default)]
+    pub note: Option<String>,
 }
 
 pub fn jdks_to_pretty_json(jdks: &[Jdk]) -> Result<String> {
@@ -517,6 +521,8 @@ mod tests {
             path: home.join("jdk"),
             source: JdkSource::Managed,
             size_bytes: 0,
+            alias: None,
+            note: None,
         });
         config.mavens.push(maven);
         config.active_maven_id = Some("maven-3.9.9".into());

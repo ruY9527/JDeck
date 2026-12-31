@@ -58,6 +58,11 @@ export function Processes() {
     return sortByMem ? [...list].sort((a, b) => b.memoryBytes - a.memoryBytes) : list;
   }, [processes, query, jdkFilter, sortByMem]);
 
+  const totalMemoryMb = useMemo(
+    () => Math.round(filtered.reduce((sum, item) => sum + item.memoryBytes, 0) / (1024 * 1024)),
+    [filtered]
+  );
+
   async function copy(text: string, key: number) {
     try {
       await navigator.clipboard.writeText(text);
@@ -135,7 +140,7 @@ export function Processes() {
         </div>
         <button type="button" className={`badge cursor-pointer ${sortByMem ? "bg-primary/15 text-primary" : ""}`} onClick={() => setSortByMem((prev) => !prev)}>{sortByMem ? t("processes.sortMemory") : t("processes.sortDefault")}</button>
       </div>
-      <p className="hint">{t("processes.count", { count: filtered.length })}</p>
+      <p className="hint">{t("processes.summary", { count: filtered.length, mem: totalMemoryMb })}</p>
     </section>
 
     {loading && !processes.length && <LoaderCircle className="mx-auto my-10 animate-spin text-primary" />}
@@ -150,8 +155,10 @@ export function Processes() {
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="break-all">{process.displayName}</h2>
-                <span className="badge">PID {process.pid}</span>
-                {process.ports.map((port) => <span key={port} className="badge text-primary">{t("processes.port", { port })}</span>)}
+                <button type="button" className="badge cursor-pointer" onClick={() => void copy(String(process.pid), process.pid * 10 + 1)}>PID {process.pid}</button>
+                {process.xmx && <span className="badge">-Xmx {process.xmx}</span>}
+                {process.profile && <span className="badge">{process.profile}</span>}
+                {process.ports.map((port) => <button key={port} type="button" className="badge cursor-pointer text-primary" onClick={() => void copy(String(port), process.pid * 100000 + port)}>{t("processes.port", { port })}</button>)}
               </div>
               <p className="hint break-all">{process.executablePath}</p>
               <div className="mt-2 flex flex-wrap gap-2 text-[11px] text-muted-foreground">

@@ -6,6 +6,25 @@ JDeck 的全部版本演进。格式参考 [Keep a Changelog](https://keepachang
 
 ---
 
+## [2.1.0] - 2026-12-31
+
+> 十项功能大版本：项目筛选与漂移巡检、Doctor 报告复制、JDK 别名/备注、进程雷达统计与快捷复制、BuildTools 双镜像速览、统一备份管家、数据目录直达与全局快捷键 `Ctrl/Cmd+1..7`。
+
+### 新增
+
+1. **项目列表搜索与状态筛选**（[`Projects.tsx`](src/pages/Projects.tsx)）：实时名称/路径过滤与 `全部`/`匹配`/`不一致`/`缺少 JDK` 标签。
+2. **项目漂移巡检 `jdeck-cli projects --drift`**（[`projects.rs`](crates/jdeck-core/src/projects.rs)）：检测目录缺失、JDK 不一致及 Maven/Gradle 与 `.jdeck.json` 漂移。
+3. **Doctor 一键复制诊断报告**（[`Doctor.tsx`](src/pages/Doctor.tsx)）：支持复制 Markdown 与 JSON 报告。
+4. **JDK 别名与备注**（[`model.rs`](crates/jdeck-core/src/model.rs) / [`selection.rs`](crates/jdeck-core/src/selection.rs)）：支持 `#[serde(default)] alias` / `note` 与 `jdeck-cli use <alias>`。
+5. **JVM 进程雷达统计与快捷复制**（[`Processes.tsx`](src/pages/Processes.tsx)）：顶部汇总总数与总 RSS 内存，点击 PID / 端口即可复制，并显示 `-Xmx` / `profile` 徽章。
+6. **Build Tools 双镜像速览**（[`BuildTools.tsx`](src/pages/BuildTools.tsx)）：Tab 头部直接展示 Maven / Gradle 当前生效镜像预设。
+7. **统一备份总览与安全裁剪**（[`backups.rs`](crates/jdeck-core/src/backups.rs) + `jdeck-cli backups [prune --keep N [--yes]]`）：默认 `dry_run=true` 只读预览。
+8. **Settings 快捷打开数据目录**（[`Settings.tsx`](src/pages/Settings.tsx) + `open_data_dir`）：一键打开 `JDECK_HOME` / `backups` / `dumps`。
+9. **全局快捷键 `Ctrl/Cmd+1..7` 与命令面板扩充**（[`App.tsx`](src/App.tsx) / [`CommandPalette.tsx`](src/components/CommandPalette.tsx)）：直达 7 个主页面、打开 `JDECK_HOME`、复制 Doctor Markdown 报告、按 JDK 别名检索。
+10. **新功能单元测试与全量门禁**：新增 `jdk_alias_resolves_like_id` 与 `list_and_prune_backups_respects_keep_and_dry_run`，并通过 `scripts/verify-all.ps1` 全量 9 项门禁。
+
+---
+
 ## [2.0.0] - 2026-12-30
 
 > **JDeck `v2.0.0` 里程碑版**：零破坏兼容 `config.json` `schema_version = 1`，补齐 `v0.8`–`v1.9` CLI 真实二进制集成测试（**157 Rust + 28 Node 全绿**），通过 `verify-all.ps1` 全量 9 项门禁并交付 `v2.0.0` Windows 绿色便携包。

@@ -635,6 +635,8 @@ mod tests {
             path: home.join("jdks").join("private"),
             source: JdkSource::Managed,
             size_bytes: 123,
+            alias: None,
+            note: None,
         });
         config.global_jdk_id = Some("jdk21".into());
         if with_maven {

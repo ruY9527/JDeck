@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Download, FolderOpen, FolderPlus, Link2, RefreshCw, Unlink, WandSparkles } from "lucide-react";
+import { Download, FolderOpen, FolderPlus, Link2, RefreshCw, Search, Unlink, WandSparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useI18n, type MessageKey } from "@/i18n";
 import { api } from "@/lib/ipc";
@@ -36,6 +36,8 @@ export function Projects() {
   const [loading, setLoading] = useState(true);
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"all" | "matched" | "mismatch" | "missing_jdk">("all");
   const disabled = busy || pending !== null;
 
   const refresh = useCallback(async () => {
@@ -110,6 +112,13 @@ export function Projects() {
     finally { setPending(null); }
   }
 
+  const filteredItems = items.filter((item) => {
+    if (statusFilter !== "all" && item.recommendation_status !== statusFilter) return false;
+    const needle = query.trim().toLowerCase();
+    if (!needle) return true;
+    const name = item.inspection?.name ?? item.binding.path.split(/[\\/]/).at(-1) ?? item.binding.path;
+    return name.toLowerCase().includes(needle) || item.binding.path.toLowerCase().includes(needle);
+  });
   const draftRecommended = matchingJdk(config, draft?.recommended_major ?? null);
   return <div>
     <header className="page-header">
@@ -144,10 +153,19 @@ export function Projects() {
         <span>{t("projects.new.writeVersionFile")}{draft.existing_version_file && ` · ${t("projects.new.hasVersionFile")}`}</span>
       </label>
     </section>}
-    <div className="mb-3 flex items-center justify-between gap-3">
-      <h2 className="text-sm font-medium">{t("projects.list.title")} <span className="text-muted-foreground">{items.length}</span></h2>
+    <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+      <h2 className="text-sm font-medium">{t("projects.list.title")} <span className="text-muted-foreground">{filteredItems.length}</span></h2>
       <label className="flex items-center gap-2 text-xs text-muted-foreground"><input type="checkbox" checked={removeVersionFile} onChange={(event) => setRemoveVersionFile(event.target.checked)} />{t("projects.list.clearVersionFile")}</label>
     </div>
+    {items.length > 0 && <div className="panel mb-3 space-y-3">
+      <div className="relative">
+        <Search className="pointer-events-none absolute left-3 top-2.5 size-4 text-muted-foreground" />
+        <input className="field field-search w-full" aria-label={t("projects.search.aria")} placeholder={t("projects.search.placeholder")} value={query} onChange={(event) => setQuery(event.target.value)} />
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {(["all", "matched", "mismatch", "missing_jdk"] as const).map((key) => <button key={key} type="button" className={`badge cursor-pointer ${statusFilter === key ? "bg-primary/15 text-primary" : ""}`} onClick={() => setStatusFilter(key)}>{t(key === "all" ? "processes.filterAll" : key === "matched" ? "projects.status.matched" : key === "mismatch" ? "projects.status.mismatch" : "projects.status.missingJdk")}</button>)}
+      </div>
+    </div>}
     {loading && <p role="status" className="panel text-sm text-muted-foreground">{t("projects.list.loading")}</p>}
     {!loading && items.length === 0 && !draft && <div className="panel py-12 text-center">
       <FolderPlus className="mx-auto size-7 text-muted-foreground" />
@@ -155,7 +173,7 @@ export function Projects() {
       <p className="hint mx-auto mt-2 max-w-md">{t("projects.list.emptyHint")}</p>
       <Button className="mt-5" disabled={disabled} onClick={() => void addProject()}>{t("projects.list.choose")}</Button>
     </div>}
-    <div className="space-y-3">{items.map((item) => {
+    <div className="space-y-3">{filteredItems.map((item) => {
       const recommended = item.inspection?.recommended_major ?? null;
       const recommendedJdk = matchingJdk(config, recommended);
       const name = item.inspection?.name ?? item.binding.path.split(/[\\/]/).at(-1) ?? item.binding.path;

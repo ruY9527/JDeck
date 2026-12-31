@@ -14,7 +14,7 @@ Usage:
   jdeck-cli current
   jdeck-cli use <id|major>
   jdeck-cli local <id|major> [--file]
-  jdeck-cli projects [--json]
+  jdeck-cli projects [--json|--drift]
   jdeck-cli maven ls [--json] | maven current | maven use <id|version> | maven local <id|version|--clear>
   jdeck-cli maven mirror [official|aliyun|tencent|huawei]
   jdeck-cli maven cache scan | clean [--yes]
@@ -28,6 +28,7 @@ Usage:
   jdeck-cli jdk import <dir> | jdk rm <id> [--yes]
   jdeck-cli completions <bash|zsh|pwsh>
   jdeck-cli mirror bench
+  jdeck-cli backups [prune --keep <N> [--yes]]
   jdeck-cli snapshot export | preview <file> | apply <file> [--mirrors] [--preferences] [--activate]
   jdeck-cli doctor [--json] [--strict]
 
@@ -37,7 +38,7 @@ Commands:
   use <id|major>        Activate an exact ID or the latest matching major
   local <id|major>      Bind the current directory to a JDK
   local ... --file      Also create a managed .java-version file
-  projects [--json]     List project bindings (optionally as JSON)
+  projects [--json]     List project bindings (or --drift to check drift)
   maven ls [--json]     List installed Maven versions (or JSON)
   maven current         Show the Maven selected for the current directory
   maven use <id|ver>    Activate an installed Maven globally
@@ -58,6 +59,7 @@ Commands:
   jdk rm <id> [--yes]   Remove a registered JDK (--yes to actually delete)
   completions <shell>   Print shell completions (bash/zsh/pwsh)
   mirror bench          Measure read-only HTTPS latency for curated mirrors
+  backups ...           List or safely prune <JDECK_HOME>/backups/
   snapshot ...          Export, preview or apply a sanitized environment snapshot
   doctor [--json]       Run read-only diagnostics (--strict fails on warnings)
 
@@ -209,6 +211,42 @@ fn run() -> Result<(), CliError> {
         }
         "completions" => snapshot_cmd::handle_completions(&arguments)?,
         "snapshot" => snapshot_cmd::handle_snapshot(&arguments)?,
+        "backups" => {
+            let store = jdeck_core::config::ConfigStore::user_default()?;
+            match arguments.as_slice() {
+                [] => {
+                    let summary = jdeck_core::backups::list_backups(&store)?;
+                    println!("dir={}", summary.directory.display());
+                    println!("count={}", summary.count);
+                    println!("bytes={}", summary.total_bytes);
+                }
+                [action, flag, n, rest @ ..] if action == "prune" && flag == "--keep" => {
+                    let keep = n.parse::<usize>().map_err(|_| {
+                        CliError::usage("Usage: jdeck-cli backups prune --keep <N> [--yes]")
+                    })?;
+                    let confirmed = rest == ["--yes"];
+                    if !confirmed && !rest.is_empty() {
+                        return Err(CliError::usage(
+                            "Usage: jdeck-cli backups prune --keep <N> [--yes]",
+                        ));
+                    }
+                    let (count, bytes) =
+                        jdeck_core::backups::prune_backups(&store, keep, !confirmed)?;
+                    if confirmed {
+                        println!("removed={count}");
+                    } else {
+                        println!("dry_run=true");
+                        println!("would_remove={count}");
+                    }
+                    println!("bytes={bytes}");
+                }
+                _ => {
+                    return Err(CliError::usage(
+                        "Usage: jdeck-cli backups [prune --keep <N> [--yes]]",
+                    ));
+                }
+            }
+        }
         "mirror" => {
             if arguments.as_slice() != ["bench"] {
                 return Err(CliError::usage("Usage: jdeck-cli mirror bench"));

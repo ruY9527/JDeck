@@ -152,6 +152,8 @@ pub fn inspect(path: &Path, source: JdkSource) -> Result<Jdk> {
         size_bytes: directory_size(&home),
         path: home,
         source,
+        alias: None,
+        note: None,
     })
 }
 

@@ -67,6 +67,8 @@ impl Fixture {
             path: jdk_path,
             source: JdkSource::Imported,
             size_bytes: 0,
+            alias: None,
+            note: None,
         });
         config.global_jdk_id = Some("jdk21".into());
 

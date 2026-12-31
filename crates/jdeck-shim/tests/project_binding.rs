@@ -64,6 +64,8 @@ fn real_shim_switches_between_two_projects_and_the_global_jdk() {
             path,
             source: JdkSource::Imported,
             size_bytes: 0,
+            alias: None,
+            note: None,
         });
     }
     config.global_jdk_id = Some("jdk-8".into());

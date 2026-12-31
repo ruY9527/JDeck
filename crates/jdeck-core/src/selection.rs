@@ -361,7 +361,7 @@ fn selected<'a>(
     let jdk = config
         .jdks
         .iter()
-        .find(|jdk| jdk.id == selector)
+        .find(|jdk| jdk.id == selector || jdk.alias.as_deref() == Some(selector))
         .or_else(|| {
             config
                 .jdks
@@ -493,6 +493,8 @@ mod tests {
                 path: temp.path().join(id),
                 source: JdkSource::Imported,
                 size_bytes: 0,
+                alias: (id == "jdk17").then(|| "prod-lts".into()),
+                note: None,
             });
         }
         config.global_jdk_id = Some("jdk8".into());
@@ -775,5 +777,17 @@ mod tests {
         );
         fs::write(cwd.join(".sdkmanrc"), "java=21-tem\n").unwrap();
         assert_eq!(resolve(&config, &cwd, None).unwrap().jdk.id, "jdk21");
+    }
+
+    #[test]
+    fn jdk_alias_resolves_like_id() {
+        let (_temp, config, cwd) = setup();
+        assert_eq!(
+            resolve(&config, &cwd, Some(OsStr::new("prod-lts")))
+                .unwrap()
+                .jdk
+                .id,
+            "jdk17"
+        );
     }
 }

@@ -349,6 +349,52 @@ pub fn list_projects_to_pretty_json(items: &[ProjectListItem]) -> Result<String>
     Ok(serde_json::to_string_pretty(items)?)
 }
 
+/// Detect drift between each bound project's local binding and its repository metadata.
+pub fn project_drifts(items: &[ProjectListItem], config: &Config) -> Vec<(PathBuf, Vec<String>)> {
+    let mut drifts = Vec::new();
+    for item in items {
+        let mut reasons = Vec::new();
+        if !item.directory_exists {
+            reasons.push("missing_directory".into());
+        }
+        if let Some(status) = item.recommendation_status {
+            match status {
+                ProjectStatus::Mismatch => reasons.push("jdk_mismatch".into()),
+                ProjectStatus::MissingJdk => reasons.push("jdk_missing".into()),
+                ProjectStatus::Matched => {}
+            }
+        }
+        if let Some(inspection) = &item.inspection {
+            if let Some(declared) = &inspection.declared_maven {
+                let bound = item
+                    .binding
+                    .maven_id
+                    .as_deref()
+                    .and_then(|id| config.mavens.iter().find(|m| m.id == id))
+                    .map(|m| (m.id.as_str(), m.version.as_str()));
+                if !bound.is_some_and(|(id, ver)| id == declared || ver == declared) {
+                    reasons.push(format!("maven_drift:{declared}"));
+                }
+            }
+            if let Some(declared) = &inspection.declared_gradle {
+                let bound = item
+                    .binding
+                    .gradle_id
+                    .as_deref()
+                    .and_then(|id| config.gradles.iter().find(|g| g.id == id))
+                    .map(|g| (g.id.as_str(), g.version.as_str()));
+                if !bound.is_some_and(|(id, ver)| id == declared || ver == declared) {
+                    reasons.push(format!("gradle_drift:{declared}"));
+                }
+            }
+        }
+        if !reasons.is_empty() {
+            drifts.push((item.binding.path.clone(), reasons));
+        }
+    }
+    drifts
+}
+
 pub fn list_projects(store: &ConfigStore) -> Result<Vec<ProjectListItem>> {
     let config = store.load()?;
     Ok(config
@@ -714,6 +760,8 @@ mod tests {
                     path: jdk.clone(),
                     source: JdkSource::Imported,
                     size_bytes: 0,
+                    alias: None,
+                    note: None,
                 });
                 Ok(())
             })

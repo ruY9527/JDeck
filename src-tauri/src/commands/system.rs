@@ -135,6 +135,26 @@ pub async fn doctor_fix(app: tauri::AppHandle, id: String) -> Result<Config, Str
     Ok(config)
 }
 #[tauri::command]
+pub async fn open_data_dir(app: tauri::AppHandle, subdir: Option<String>) -> Result<(), String> {
+    let store = app.state::<ConfigStore>().inner().clone();
+    blocking(move || {
+        let target = match subdir.as_deref() {
+            None | Some("") | Some("home") => store.home().to_path_buf(),
+            Some("backups") => store.home().join("backups"),
+            Some("dumps") => store.home().join("dumps"),
+            Some(other) => {
+                return Err(jdeck_core::Error::Invalid(format!(
+                    "Unsupported data directory: {other}"
+                )));
+            }
+        };
+        std::fs::create_dir_all(&target)?;
+        jdeck_core::desktop::open_directory(&target)
+    })
+    .await
+}
+
+#[tauri::command]
 pub async fn bench_mirrors(app: tauri::AppHandle) -> Result<Vec<MirrorProbeResult>, String> {
     let store = app.state::<ConfigStore>().inner().clone();
     blocking(move || {

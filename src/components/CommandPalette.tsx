@@ -59,9 +59,9 @@ export function CommandPalette({ open, onOpen, onClose, onNavigate }: Props) {
     for (const jdk of config?.jdks ?? []) {
       result.push({
         id: `jdk:${jdk.id}`,
-        label: t("palette.command.jdk", { version: jdk.version, name: jdk.name }),
+        label: t("palette.command.jdk", { version: jdk.version, name: jdk.alias ? `${jdk.name} (${jdk.alias})` : jdk.name }),
         group: t("palette.group.jdk"),
-        keywords: `${jdk.id} ${jdk.vendor} ${jdk.major_version}`,
+        keywords: `${jdk.id} ${jdk.vendor} ${jdk.major_version} ${jdk.alias ?? ""}`,
         run: () => activate(jdk.id),
       });
     }
@@ -202,6 +202,24 @@ export function CommandPalette({ open, onOpen, onClose, onNavigate }: Props) {
         group: t("palette.group.action"),
         keywords: "mirror benchmark latency speed maven gradle",
         run: () => onNavigate("buildtools"),
+      },
+      {
+        id: "action:open-home",
+        label: t("settings.dirs.home"),
+        group: t("palette.group.action"),
+        keywords: "jdeck home directory data folder open",
+        run: async () => { await api.openDataDir("home"); },
+      },
+      {
+        id: "action:copy-doctor-md",
+        label: t("doctor.copyMarkdown"),
+        group: t("palette.group.action"),
+        keywords: "doctor report markdown copy issue",
+        run: async () => {
+          const report = await api.doctor();
+          const md = [`# JDeck Doctor Report (score: ${report.score})`, "", ...report.checks.map((c) => `- [${c.status}] **${c.id}** (${c.title}): ${c.detail}`)].join("\n");
+          await navigator.clipboard.writeText(md);
+        },
       },
     );
     return result;

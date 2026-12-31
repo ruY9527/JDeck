@@ -1,6 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Boxes } from "lucide-react";
-import { useI18n } from "@/i18n";
+import { useI18n, type MessageKey } from "@/i18n";
+import { api } from "@/lib/ipc";
+import type { MirrorPreset } from "@/lib/types";
 import { MavenPanel } from "@/pages/Maven";
 import { GradlePanel } from "@/pages/Gradle";
 
@@ -13,9 +15,17 @@ type Tab = "maven" | "gradle";
 export function BuildTools() {
   const { t } = useI18n();
   const [tab, setTab] = useState<Tab>("maven");
-  const tabs: { id: Tab; label: string }[] = [
-    { id: "maven", label: t("buildTools.tab.maven") },
-    { id: "gradle", label: t("buildTools.tab.gradle") },
+  const [mavenPreset, setMavenPreset] = useState<MirrorPreset | null>(null);
+  const [gradlePreset, setGradlePreset] = useState<MirrorPreset | null>(null);
+  useEffect(() => {
+    let closed = false;
+    void api.mavenStatus().then((s) => { if (!closed) setMavenPreset(s.preset); }).catch(() => undefined);
+    void api.gradleStatus().then((s) => { if (!closed) setGradlePreset(s.preset); }).catch(() => undefined);
+    return () => { closed = true; };
+  }, [tab]);
+  const tabs: { id: Tab; label: string; preset: MirrorPreset | null }[] = [
+    { id: "maven", label: t("buildTools.tab.maven"), preset: mavenPreset },
+    { id: "gradle", label: t("buildTools.tab.gradle"), preset: gradlePreset },
   ];
   return <div>
     <header className="page-header">
@@ -35,6 +45,7 @@ export function BuildTools() {
           className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs ${tab === item.id ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted"}`}
         >
           <Boxes className="size-3.5" />{item.label}
+          {item.preset && <span className={`ml-1 rounded px-1.5 py-0.5 text-[10px] ${tab === item.id ? "bg-primary-foreground/20 text-primary-foreground" : "bg-muted text-muted-foreground"}`}>{t(`maven.preset.${item.preset}.name` as MessageKey)}</span>}
         </button>)}
       </div>
     </header>

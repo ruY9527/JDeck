@@ -320,6 +320,8 @@ fn removal_protects_project_bindings_and_managed_directories() {
                 path: temp.path().join("jdk"),
                 source: crate::model::JdkSource::Managed,
                 size_bytes: 0,
+                alias: None,
+                note: None,
             });
             config.projects.push(crate::model::Project {
                 path: temp.path().join("repo"),

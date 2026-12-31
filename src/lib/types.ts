@@ -8,6 +8,8 @@ export interface Jdk {
   path: string;
   source: "managed" | "imported";
   size_bytes: number;
+  alias?: string | null;
+  note?: string | null;
 }
 
 export interface MavenInstall {
@@ -17,6 +19,8 @@ export interface MavenInstall {
   path: string;
   source: "managed" | "imported";
   size_bytes: number;
+  alias?: string | null;
+  note?: string | null;
 }
 export interface MavenCatalogEntry {
   version: string;
@@ -47,6 +51,8 @@ export interface GradleInstall {
   path: string;
   source: "managed" | "imported";
   size_bytes: number;
+  alias?: string | null;
+  note?: string | null;
 }
 export interface GradleCatalogEntry {
   version: string;

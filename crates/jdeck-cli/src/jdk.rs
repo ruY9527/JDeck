@@ -160,15 +160,31 @@ pub(crate) fn handle_local(arguments: &[String]) -> Result<(), CliError> {
 }
 
 pub(crate) fn handle_projects(arguments: &[String]) -> Result<(), CliError> {
-    let json = match arguments {
-        [] => false,
-        [flag] if flag == "--json" => true,
-        _ => return Err(CliError::usage("Usage: jdeck-cli projects [--json]")),
+    let (json, drift) = match arguments {
+        [] => (false, false),
+        [flag] if flag == "--json" => (true, false),
+        [flag] if flag == "--drift" => (false, true),
+        _ => {
+            return Err(CliError::usage(
+                "Usage: jdeck-cli projects [--json|--drift]",
+            ));
+        }
     };
     let store = ConfigStore::user_default()?;
+    let config = store.load()?;
     let items = projects::list_projects(&store)?;
     if json {
         println!("{}", projects::list_projects_to_pretty_json(&items)?);
+        return Ok(());
+    }
+    if drift {
+        let drifts = projects::project_drifts(&items, &config);
+        for (path, reasons) in &drifts {
+            println!("{}\t{}", path.display(), reasons.join(","));
+        }
+        if !drifts.is_empty() {
+            return Err(CliError::runtime("project configuration drift detected"));
+        }
         return Ok(());
     }
     for project in items {

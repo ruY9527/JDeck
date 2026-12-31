@@ -1,4 +1,6 @@
 #[cfg(feature = "manager")]
+pub mod backups;
+#[cfg(feature = "manager")]
 pub mod config;
 #[cfg(feature = "manager")]
 pub mod desktop;

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { AlertTriangle, CheckCircle2, CircleX, LoaderCircle, RefreshCw, RotateCcw, Wrench } from "lucide-react";
+import { AlertTriangle, Check, CheckCircle2, CircleX, Copy, LoaderCircle, RefreshCw, RotateCcw, Wrench } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useI18n, type MessageKey } from "@/i18n";
 import { api } from "@/lib/ipc";
@@ -9,7 +9,15 @@ import { useDeck } from "@/stores/deck";
 export function Doctor() {
   const { acceptConfig, setError, config } = useDeck();
   const { t } = useI18n();
-  const [report,setReport] = useState<DoctorReport | null>(null); const [busy,setBusy] = useState(false); const [backup,setBackup] = useState(""); const [confirm,setConfirm] = useState(false);
+  const [report,setReport] = useState<DoctorReport | null>(null); const [busy,setBusy] = useState(false); const [backup,setBackup] = useState(""); const [confirm,setConfirm] = useState(false); const [copied,setCopied] = useState<"md" | "json" | null>(null);
+  const copyReport = async (format: "md" | "json") => {
+    if (!report) return;
+    const text = format === "json"
+      ? JSON.stringify(report, null, 2)
+      : [`# JDeck Doctor Report (score: ${report.score})`, "", ...report.checks.map((c) => `- [${c.status}] **${c.id}** (${c.title}): ${c.detail}`)].join("\n");
+    try { await navigator.clipboard.writeText(text); setCopied(format); window.setTimeout(() => setCopied(null), 1600); }
+    catch (error) { setError(String(error)); }
+  };
   const refresh = useCallback(async () => { setBusy(true); try { setReport(await api.doctor()); } catch (error) { setError(String(error)); } finally { setBusy(false); } },[setError]);
   useEffect(() => { void refresh(); },[refresh,config?.revision]);
   async function fix(id: string) { setBusy(true); try { acceptConfig(await api.doctorFix(id)); setReport(await api.doctor()); } catch (error) { setError(String(error)); } finally { setBusy(false); } }
@@ -17,7 +25,11 @@ export function Doctor() {
   return <div>
     <header className="page-header">
       <div><p className="eyebrow">{t("doctor.eyebrow")}</p><h1>{t("doctor.title")}</h1><p>{t("doctor.subtitle")}</p></div>
-      <Button variant="outline" disabled={busy} onClick={() => void refresh()}><RefreshCw className={busy ? "animate-spin" : ""} />{t("doctor.refresh")}</Button>
+      <div className="flex flex-wrap gap-2">
+        <Button variant="outline" disabled={!report} onClick={() => void copyReport("md")}>{copied === "md" ? <Check /> : <Copy />}{t("doctor.copyMarkdown")}</Button>
+        <Button variant="outline" disabled={!report} onClick={() => void copyReport("json")}>{copied === "json" ? <Check /> : <Copy />}{t("doctor.copyJson")}</Button>
+        <Button variant="outline" disabled={busy} onClick={() => void refresh()}><RefreshCw className={busy ? "animate-spin" : ""} />{t("doctor.refresh")}</Button>
+      </div>
     </header>
     <section className="panel mb-5 flex items-center gap-5">
       <div className={`flex size-20 shrink-0 items-center justify-center rounded-full border-4 text-2xl font-bold ${!report ? "border-border text-muted-foreground" : report.score >= 90 ? "border-emerald-500/30 text-emerald-600" : "border-amber-500/30 text-amber-600"}`}>{report ? report.score : "—"}</div>
