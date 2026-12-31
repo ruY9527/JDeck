@@ -89,7 +89,7 @@ export interface ProjectInspection {
   wrapper_gradle_version?: string | null;
 }
 export interface ProjectListItem {
-  binding: { path: string; jdk_id: string; maven_id: string | null; gradle_id: string | null };
+  binding: { path: string; jdk_id: string; maven_id: string | null; gradle_id: string | null; tag?: string | null };
   inspection: ProjectInspection | null;
   directory_exists: boolean;
   bound_jdk: Jdk | null;
@@ -104,7 +104,7 @@ export interface Config {
   sync_system_java_home: boolean;
   proxy: { enabled: boolean; url: string };
   jdks: Jdk[];
-  projects: { path: string; jdk_id: string; maven_id: string | null; gradle_id: string | null }[];
+  projects: { path: string; jdk_id: string; maven_id: string | null; gradle_id: string | null; tag?: string | null }[];
   mavens: MavenInstall[];
   active_maven_id: string | null;
   mavens_dir: string | null;
@@ -236,4 +236,6 @@ export interface DoctorCheck {
   params?: Record<string, string>;
 }
 export interface MirrorProbeResult { preset: MirrorPreset; url: string; reachable: boolean; latency_ms: number | null; status_code: number | null; error: string | null }
+export interface BackupEntry { name: string; path: string; size_bytes: number; modified_secs: number }
+export interface BackupSummary { directory: string; count: number; total_bytes: number; entries: BackupEntry[] }
 export interface DoctorReport { score: number; checks: DoctorCheck[]; backups: string[] }

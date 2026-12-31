@@ -539,6 +539,26 @@ export const zhCN = {
   "snapshot.goBuildTools": "前往构建工具",
   "snapshot.applied": "已应用 {count} 项；跳过 {skipped} 项。",
   "snapshot.invalid": "快照文件无效：{error}",
+
+  "installed.meta.edit": "别名/备注",
+  "installed.meta.aliasPlaceholder": "别名（如 work）",
+  "installed.meta.notePlaceholder": "备注说明",
+  "installed.meta.save": "保存",
+  "projects.summary": "匹配 {matched} · 不一致 {mismatch} · 缺失 JDK {missing}",
+  "projects.tag.all": "全部标签",
+  "projects.tag.add": "+ 标签",
+  "projects.tag.placeholder": "输入标签（留空清除）",
+  "processes.copyJson": "复制 JSON",
+  "download.sort.default": "默认排序",
+  "download.sort.smallest": "按体积最小",
+  "doctor.summary.passed": "通过 {count}",
+  "doctor.summary.warning": "警告 {count}",
+  "doctor.summary.error": "错误 {count}",
+  "settings.backups.summary": "备份目录共 {count} 份 · {mb} MB",
+  "settings.backups.keepTen": "保留最近 10 份",
+  "settings.backups.pruned": "已清理 {count} 份旧备份，释放 {mb} MB。",
+  "settings.backups.confirmTitle": "清理旧备份",
+  "settings.backups.confirmBody": "将永久删除最早的 {count} 份备份并保留最近 10 份。继续吗？",
 } as const;
 
 export type MessageKey = keyof typeof zhCN;

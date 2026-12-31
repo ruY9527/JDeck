@@ -1,15 +1,16 @@
 import { useEffect, useMemo, useState } from "react";
-import { AlertTriangle, Check, ChevronDown, ChevronUp, Coffee, Copy, FolderInput, FolderOpen, HardDrive, LoaderCircle, Play, RefreshCw, Trash2 } from "lucide-react";
+import { AlertTriangle, Check, ChevronDown, ChevronUp, Coffee, Copy, FolderInput, FolderOpen, HardDrive, LoaderCircle, Pencil, Play, RefreshCw, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { TerminalConnection } from "@/components/TerminalConnection";
 import { useI18n } from "@/i18n";
+import { api } from "@/lib/ipc";
 import type { Jdk } from "@/lib/types";
 import { useDeck } from "@/stores/deck";
 
 type ExportKind = "vscode" | "gradle" | "sh" | "pwsh" | "cmd" | "toolchains" | "idea";
 
 export function Installed() {
-  const { config, busy, warnings, refresh, importJdk, chooseDirectory, activate, removeJdk, openDirectory, verifyJava, setError } = useDeck();
+  const { config, busy, warnings, refresh, importJdk, chooseDirectory, activate, removeJdk, openDirectory, verifyJava, acceptConfig, setError } = useDeck();
   const { t } = useI18n();
   const [path, setPath] = useState("");
   const [copied, setCopied] = useState(false);
@@ -18,9 +19,27 @@ export function Installed() {
   const [copiedExport, setCopiedExport] = useState(false);
   const [verification, setVerification] = useState("");
   const [deleting, setDeleting] = useState<Jdk | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [draftAlias, setDraftAlias] = useState("");
+  const [draftNote, setDraftNote] = useState("");
+  const [metaBusy, setMetaBusy] = useState(false);
   const jdks = config?.jdks ?? [];
   const active = jdks.find((jdk) => jdk.id === config?.global_jdk_id);
   useEffect(() => { setVerification(""); setCopied(false); setCopiedExport(false); }, [active?.id]);
+
+  const beginEditMeta = (jdk: Jdk) => {
+    setEditingId(jdk.id);
+    setDraftAlias(jdk.alias ?? "");
+    setDraftNote(jdk.note ?? "");
+  };
+  const saveMeta = async (id: string) => {
+    setMetaBusy(true);
+    try {
+      acceptConfig(await api.updateJdkMeta(id, draftAlias.trim() || null, draftNote.trim() || null));
+      setEditingId(null);
+    } catch (error) { setError(String(error)); }
+    finally { setMetaBusy(false); }
+  };
 
   const exportSnippet = useMemo(() => {
     if (!active) return "";
@@ -124,14 +143,22 @@ export function Installed() {
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
                 <h3 className="font-semibold">Java {jdk.version}</h3>
+                {jdk.alias && <span className="badge bg-primary/15 text-primary">{jdk.alias}</span>}
                 <span className="badge">{jdk.arch}</span>
                 <span className="badge">{source}</span>
               </div>
-              <p className="mt-1 text-sm text-muted-foreground">{jdk.vendor}</p>
+              <p className="mt-1 text-sm text-muted-foreground">{jdk.vendor}{jdk.note ? ` · ${jdk.note}` : ""}</p>
               <p className="mt-2 break-all font-mono text-xs text-muted-foreground">{jdk.path}</p>
+              {editingId === jdk.id && <form className="mt-3 flex flex-wrap gap-2" onSubmit={(event) => { event.preventDefault(); void saveMeta(jdk.id); }}>
+                <input className="field w-36 text-xs" placeholder={t("installed.meta.aliasPlaceholder")} aria-label={t("installed.meta.aliasPlaceholder")} value={draftAlias} onChange={(e) => setDraftAlias(e.target.value)} disabled={metaBusy} />
+                <input className="field min-w-44 flex-1 text-xs" placeholder={t("installed.meta.notePlaceholder")} aria-label={t("installed.meta.notePlaceholder")} value={draftNote} onChange={(e) => setDraftNote(e.target.value)} disabled={metaBusy} />
+                <Button type="submit" size="sm" disabled={metaBusy}>{t("installed.meta.save")}</Button>
+                <Button type="button" size="sm" variant="ghost" disabled={metaBusy} onClick={() => setEditingId(null)}>{t("common.cancel")}</Button>
+              </form>}
             </div>
           </div>
           <div className="mt-4 flex items-center justify-end gap-2">
+            <Button variant="ghost" size="sm" disabled={busy || metaBusy} onClick={() => beginEditMeta(jdk)}><Pencil />{t("installed.meta.edit")}</Button>
             <Button variant="ghost" size="sm" disabled={busy} onClick={() => void openDirectory(jdk.id)}><FolderOpen />{t("installed.action.directory")}</Button>
             <Button variant="ghost" size="icon" aria-label={jdk.source === "managed" ? t("installed.action.delete", { name: jdk.name }) : t("installed.action.removeRecord", { name: jdk.name })} disabled={busy || jdk.id === active?.id} onClick={() => setDeleting(jdk)}><Trash2 /></Button>
             <Button size="sm" disabled={busy || jdk.id === active?.id} onClick={() => void activate(jdk.id)}>{jdk.id === active?.id ? <><Check />{t("installed.action.inUse")}</> : t("installed.action.enable")}</Button>

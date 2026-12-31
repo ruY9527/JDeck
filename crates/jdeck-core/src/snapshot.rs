@@ -58,6 +58,30 @@ pub struct SnapshotPreferences {
     pub close_to_tray: bool,
 }
 
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub struct CliStatusDisk {
+    pub jdk: u64,
+    pub maven: u64,
+    pub gradle: u64,
+    pub maven_stale: u64,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub struct CliStatus {
+    pub jdk: String,
+    pub maven: String,
+    pub maven_mirror: String,
+    pub gradle: String,
+    pub gradle_mirror: String,
+    pub terminal: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub disk_bytes: Option<CliStatusDisk>,
+}
+
+pub fn cli_status_to_pretty_json(status: &CliStatus) -> Result<String> {
+    Ok(serde_json::to_string_pretty(status)?)
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct Snapshot {

@@ -5,11 +5,15 @@ use jdeck_core::{
 use std::{env, fs};
 
 pub(crate) fn handle_status(arguments: &[String]) -> Result<(), CliError> {
-    let show_disk = match arguments {
-        [] => false,
-        [flag] if flag == "--disk" => true,
-        _ => return Err(CliError::usage("Usage: jdeck-cli status [--disk]")),
-    };
+    let mut show_disk = false;
+    let mut json = false;
+    for flag in arguments {
+        match flag.as_str() {
+            "--disk" => show_disk = true,
+            "--json" => json = true,
+            _ => return Err(CliError::usage("Usage: jdeck-cli status [--disk] [--json]")),
+        }
+    }
     let store = ConfigStore::user_default()?;
     let config = store.load()?;
     let cwd = env::current_dir()?;
@@ -49,19 +53,43 @@ pub(crate) fn handle_status(arguments: &[String]) -> Result<(), CliError> {
             }
         })
         .unwrap_or_else(|_| "unknown".into());
-    println!("jdk={jdk}");
-    println!("maven={mvn}\tmirror={mvn_mirror}");
-    println!("gradle={grd}\tmirror={grd_mirror}");
-    println!("terminal={term}");
-    if show_disk {
+    let disk_bytes = if show_disk {
         let jdk_bytes: u64 = config.jdks.iter().map(|j| j.size_bytes).sum();
         let mvn_bytes: u64 = config.mavens.iter().map(|m| m.size_bytes).sum();
         let grd_bytes: u64 = config.gradles.iter().map(|g| g.size_bytes).sum();
         let stale_bytes = maven::scan_maven_stale_files(&profile)
             .map(|r| r.total_bytes)
             .unwrap_or(0);
+        Some(snapshot::CliStatusDisk {
+            jdk: jdk_bytes,
+            maven: mvn_bytes,
+            gradle: grd_bytes,
+            maven_stale: stale_bytes,
+        })
+    } else {
+        None
+    };
+    if json {
+        let payload = snapshot::CliStatus {
+            jdk,
+            maven: mvn,
+            maven_mirror: mvn_mirror.into(),
+            gradle: grd,
+            gradle_mirror: grd_mirror.into(),
+            terminal: term,
+            disk_bytes,
+        };
+        println!("{}", snapshot::cli_status_to_pretty_json(&payload)?);
+        return Ok(());
+    }
+    println!("jdk={jdk}");
+    println!("maven={mvn}\tmirror={mvn_mirror}");
+    println!("gradle={grd}\tmirror={grd_mirror}");
+    println!("terminal={term}");
+    if let Some(disk) = disk_bytes {
         println!(
-            "disk_bytes\tjdk={jdk_bytes}\tmaven={mvn_bytes}\tgradle={grd_bytes}\tmaven_stale={stale_bytes}"
+            "disk_bytes\tjdk={}\tmaven={}\tgradle={}\tmaven_stale={}",
+            disk.jdk, disk.maven, disk.gradle, disk.maven_stale
         );
     }
     Ok(())

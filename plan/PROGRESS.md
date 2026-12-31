@@ -35,6 +35,7 @@
 | `v1.9.0` | M53–M55 | 全工作区真机回归（**152 Rust + 28 Node 全绿**）、修复 5 处测试导入与 `doctor` 退出码、`verify-all.ps1` | [`V1_9_PLAN.md`](./V1_9_PLAN.md) |
 | `v2.0.0` | M56–M58 | CLI 集成测试补齐（**157 Rust + 28 Node 全绿**）、9 项门禁实机通过、`v2.0.0` 便携包与清单对齐 | [`V2_0_PLAN.md`](./V2_0_PLAN.md) |
 | `v2.1.0` | M59–M62 | 十项新功能：项目筛选/漂移巡检、Doctor 报告复制、JDK 别名/备注、进程雷达汇总与复制、BuildTools 镜像速览、统一备份管家、数据目录直达、`Ctrl/Cmd+1..7` 快捷键 | [`V2_1_PLAN.md`](./V2_1_PLAN.md) |
+| `v2.2.0` | M63–M66 | 十项新功能：JDK 别名/备注编辑 UI 与 CLI、统一备份卡片、项目分组标签、Projects 汇总条、进程 JSON & `-Xms`/`:port`、Download 体积排序、Doctor 健康条、CLI `status --json`/`backups --json` | [`V2_2_PLAN.md`](./V2_2_PLAN.md) |
 
 ## 开发环境检查
 

@@ -179,6 +179,7 @@ fn real_maven_shim_hot_switches_and_injects_maven_and_java_homes() {
         jdk_id: "jdk21".into(),
         maven_id: Some("maven-3.9.9".into()),
         gradle_id: None,
+        tag: None,
     });
     fixture.save();
     let output = fixture.run(None);

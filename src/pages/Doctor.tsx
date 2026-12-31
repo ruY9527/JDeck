@@ -33,9 +33,27 @@ export function Doctor() {
     </header>
     <section className="panel mb-5 flex items-center gap-5">
       <div className={`flex size-20 shrink-0 items-center justify-center rounded-full border-4 text-2xl font-bold ${!report ? "border-border text-muted-foreground" : report.score >= 90 ? "border-emerald-500/30 text-emerald-600" : "border-amber-500/30 text-amber-600"}`}>{report ? report.score : "—"}</div>
-      <div>
+      <div className="min-w-0 flex-1">
         <h2>{report ? report.checks.every((check) => check.status === "passed") ? t("doctor.state.healthy") : t("doctor.state.attention") : t("doctor.state.checking")}</h2>
         <p className="hint mt-1">{t("doctor.hint")}</p>
+        {report && (() => {
+          const passed = report.checks.filter((c) => c.status === "passed").length;
+          const warning = report.checks.filter((c) => c.status === "warning").length;
+          const error = report.checks.filter((c) => c.status === "error").length;
+          const total = Math.max(report.checks.length, 1);
+          return <div className="mt-3 space-y-2">
+            <div className="flex flex-wrap gap-2 text-xs">
+              <span className="badge text-emerald-600">{t("doctor.summary.passed", { count: passed })}</span>
+              <span className="badge text-amber-600">{t("doctor.summary.warning", { count: warning })}</span>
+              <span className="badge text-destructive">{t("doctor.summary.error", { count: error })}</span>
+            </div>
+            <div className="flex h-2 w-full overflow-hidden rounded-full bg-muted">
+              <div className="bg-emerald-500" style={{ width: `${(passed / total) * 100}%` }} />
+              <div className="bg-amber-500" style={{ width: `${(warning / total) * 100}%` }} />
+              <div className="bg-destructive" style={{ width: `${(error / total) * 100}%` }} />
+            </div>
+          </div>;
+        })()}
       </div>
     </section>
     <div className="space-y-3">{report?.checks.map((check) => {

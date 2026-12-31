@@ -510,6 +510,7 @@ mod tests {
             jdk_id: "jdk17".into(),
             maven_id: None,
             gradle_id: None,
+            tag: None,
         });
         assert_eq!(resolve(&config, &cwd, None).unwrap().jdk.id, "jdk17");
         fs::write(temp.path().join("repo/.java-version"), "21\n").unwrap();
@@ -536,12 +537,14 @@ mod tests {
                 jdk_id: "jdk8".into(),
                 maven_id: None,
                 gradle_id: None,
+                tag: None,
             },
             Project {
                 path: temp.path().join("repo"),
                 jdk_id: "jdk21".into(),
                 maven_id: None,
                 gradle_id: None,
+                tag: None,
             },
         ];
         assert_eq!(resolve(&config, &cwd, None).unwrap().jdk.id, "jdk21");
@@ -630,6 +633,7 @@ mod tests {
             jdk_id: "jdk8".into(),
             maven_id: Some("maven-3.9.9".into()),
             gradle_id: None,
+            tag: None,
         });
         assert_eq!(resolve_maven(&config, &cwd, None).unwrap().version, "3.9.9");
         assert_eq!(
@@ -678,6 +682,7 @@ mod tests {
             jdk_id: "jdk8".into(),
             maven_id: None,
             gradle_id: Some("gradle-8.10.2".into()),
+            tag: None,
         });
         assert_eq!(
             resolve_gradle(&config, &cwd, None).unwrap().version,

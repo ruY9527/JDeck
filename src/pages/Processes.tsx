@@ -120,6 +120,7 @@ export function Processes() {
           <input type="checkbox" checked={autoRefresh} onChange={(event) => setAutoRefresh(event.target.checked)} />
           {t("processes.autoRefresh")}
         </label>
+        <Button variant="outline" disabled={!filtered.length} onClick={() => void copy(JSON.stringify(filtered, null, 2), -999999)}>{copied === -999999 ? <Clipboard /> : <Copy />}{copied === -999999 ? t("processes.copied") : t("processes.copyJson")}</Button>
         <Button variant="outline" disabled={loading} onClick={() => void refresh()}><RefreshCw className={loading ? "animate-spin" : ""} />{t("processes.refresh")}</Button>
       </div>
     </header>
@@ -157,6 +158,8 @@ export function Processes() {
                 <h2 className="break-all">{process.displayName}</h2>
                 <button type="button" className="badge cursor-pointer" onClick={() => void copy(String(process.pid), process.pid * 10 + 1)}>PID {process.pid}</button>
                 {process.xmx && <span className="badge">-Xmx {process.xmx}</span>}
+                {process.xms && <span className="badge">-Xms {process.xms}</span>}
+                {process.serverPort && <span className="badge">:{process.serverPort}</span>}
                 {process.profile && <span className="badge">{process.profile}</span>}
                 {process.ports.map((port) => <button key={port} type="button" className="badge cursor-pointer text-primary" onClick={() => void copy(String(port), process.pid * 100000 + port)}>{t("processes.port", { port })}</button>)}
               </div>

@@ -37,6 +37,10 @@ fn dir_or_file_size(path: &Path) -> u64 {
         .sum()
 }
 
+pub fn backups_to_pretty_json(summary: &BackupSummary) -> Result<String> {
+    Ok(serde_json::to_string_pretty(summary)?)
+}
+
 pub fn list_backups(store: &ConfigStore) -> Result<BackupSummary> {
     let dir = store.home().join("backups");
     let mut entries = Vec::new();

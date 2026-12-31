@@ -3,7 +3,7 @@ import { Download, FileJson, FolderOpen, Languages, LoaderCircle, RefreshCw, Sav
 import { Button } from "@/components/ui/button";
 import { useI18n, type Language, type MessageKey } from "@/i18n";
 import { api } from "@/lib/ipc";
-import { settingsFromConfig, type Settings as SettingsValue, type SnapshotPreview, type UpdateCheckResult } from "@/lib/types";
+import { settingsFromConfig, type BackupSummary, type Settings as SettingsValue, type SnapshotPreview, type UpdateCheckResult } from "@/lib/types";
 import { useDeck } from "@/stores/deck";
 
 export function Settings() {
@@ -21,7 +21,21 @@ export function Settings() {
   const [snapshotNotice, setSnapshotNotice] = useState<string | null>(null);
   const [snapshotBusy, setSnapshotBusy] = useState(false);
   const [snapshotOptions, setSnapshotOptions] = useState({ applyMirrors: true, applyPreferences: true, activateMatching: true });
+  const [backups, setBackups] = useState<BackupSummary | null>(null);
+  const [backupBusy, setBackupBusy] = useState(false);
+  const [confirmPrune, setConfirmPrune] = useState(false);
+  const [backupNotice, setBackupNotice] = useState<string | null>(null);
   useEffect(() => { if (config && !dirty) setDraft(settingsFromConfig(config)); }, [config, dirty]);
+  useEffect(() => { void api.listBackups().then(setBackups).catch(() => {}); }, []);
+  const pruneBackups = async () => {
+    setConfirmPrune(false); setBackupBusy(true); setBackupNotice(null);
+    try {
+      const [removed, freed] = await api.pruneBackups(10);
+      setBackups(await api.listBackups());
+      setBackupNotice(t("settings.backups.pruned", { count: removed, mb: (freed / (1024 * 1024)).toFixed(2) }));
+    } catch (cause) { setSnapshotError(String(cause)); }
+    finally { setBackupBusy(false); }
+  };
   if (!draft) return <p className="text-muted-foreground">{t("settings.loading")}</p>;
   const update = (patch: Partial<SettingsValue>) => { setDirty(true); setSaved(false); setDraft({ ...draft, ...patch }); };
   const check = async () => {
@@ -203,13 +217,29 @@ export function Settings() {
           <Button type="button" size="sm" variant="outline" onClick={() => void api.openDataDir("dumps")}>{t("settings.dirs.dumps")}</Button>
         </div>
       </div>
+      {backups && <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3 text-xs">
+        <span className="text-muted-foreground">{t("settings.backups.summary", { count: backups.count, mb: (backups.total_bytes / (1024 * 1024)).toFixed(2) })}</span>
+        <Button type="button" size="sm" variant="outline" disabled={backupBusy || backups.count <= 10} onClick={() => setConfirmPrune(true)}>{t("settings.backups.keepTen")}</Button>
+      </div>}
+      {backupNotice && <p role="status" className="text-xs text-emerald-600">{backupNotice}</p>}
     </section>
+
+    {confirmPrune && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-6">
+      <section role="alertdialog" aria-modal="true" className="panel max-w-md space-y-4 shadow-xl">
+        <h2>{t("settings.backups.confirmTitle")}</h2>
+        <p className="text-sm leading-6 text-muted-foreground">{t("settings.backups.confirmBody", { count: backups ? Math.max(backups.count - 10, 0) : 0 })}</p>
+        <div className="flex justify-end gap-2">
+          <Button variant="outline" autoFocus onClick={() => setConfirmPrune(false)}>{t("common.cancel")}</Button>
+          <Button onClick={() => void pruneBackups()}>{t("common.confirm")}</Button>
+        </div>
+      </section>
+    </div>}
 
     <section className="panel mt-5 space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="flex items-center gap-2"><Sparkles className="size-4 text-primary" />{t("about.title")}</h2>
-          <p className="mt-1 text-sm text-muted-foreground">{t("about.currentVersion", { version: available?.current_version ?? "2.1.0" })}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{t("about.currentVersion", { version: available?.current_version ?? "2.2.0" })}</p>
         </div>
         <Button type="button" variant="outline" disabled={false} onClick={() => void (checking ? cancel() : check())}>
           {checking ? <LoaderCircle className="animate-spin" /> : <RefreshCw />}{checking ? t("about.cancel") : t("about.check")}

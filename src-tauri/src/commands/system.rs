@@ -155,6 +155,20 @@ pub async fn open_data_dir(app: tauri::AppHandle, subdir: Option<String>) -> Res
 }
 
 #[tauri::command]
+pub async fn list_backups(
+    app: tauri::AppHandle,
+) -> Result<jdeck_core::backups::BackupSummary, String> {
+    let store = app.state::<ConfigStore>().inner().clone();
+    blocking(move || jdeck_core::backups::list_backups(&store)).await
+}
+
+#[tauri::command]
+pub async fn prune_backups(app: tauri::AppHandle, keep: usize) -> Result<(usize, u64), String> {
+    let store = app.state::<ConfigStore>().inner().clone();
+    blocking(move || jdeck_core::backups::prune_backups(&store, keep, false)).await
+}
+
+#[tauri::command]
 pub async fn bench_mirrors(app: tauri::AppHandle) -> Result<Vec<MirrorProbeResult>, String> {
     let store = app.state::<ConfigStore>().inner().clone();
     blocking(move || {

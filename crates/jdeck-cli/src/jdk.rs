@@ -106,14 +106,25 @@ pub(crate) fn handle_ls(arguments: &[String]) -> Result<(), CliError> {
         } else {
             "-"
         };
-        println!(
-            "{}\t{}\t{}\teffective={}\tglobal={}",
-            jdk.id,
-            jdk.version,
-            jdk.path.display(),
-            effective_marker,
-            global_marker
-        );
+        if let Some(alias) = &jdk.alias {
+            println!(
+                "{}\t{}\t{}\teffective={}\tglobal={}\talias={alias}",
+                jdk.id,
+                jdk.version,
+                jdk.path.display(),
+                effective_marker,
+                global_marker
+            );
+        } else {
+            println!(
+                "{}\t{}\t{}\teffective={}\tglobal={}",
+                jdk.id,
+                jdk.version,
+                jdk.path.display(),
+                effective_marker,
+                global_marker
+            );
+        }
     }
     Ok(())
 }

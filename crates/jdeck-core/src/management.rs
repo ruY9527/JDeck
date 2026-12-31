@@ -122,6 +122,41 @@ pub fn save_settings(
     result
 }
 
+pub fn update_jdk_meta(
+    store: &ConfigStore,
+    id: &str,
+    alias: Option<String>,
+    note: Option<String>,
+) -> Result<Config> {
+    let normalized_alias = alias
+        .map(|value| value.trim().to_owned())
+        .filter(|value| !value.is_empty());
+    let normalized_note = note
+        .map(|value| value.trim().to_owned())
+        .filter(|value| !value.is_empty());
+    store.update(|config| {
+        if let Some(ref next_alias) = normalized_alias {
+            if config
+                .jdks
+                .iter()
+                .any(|j| j.id != id && j.alias.as_deref() == Some(next_alias.as_str()))
+            {
+                return Err(Error::Invalid(format!(
+                    "JDK alias '{next_alias}' is already in use"
+                )));
+            }
+        }
+        let jdk = config
+            .jdks
+            .iter_mut()
+            .find(|j| j.id == id)
+            .ok_or_else(|| Error::Invalid(format!("Unknown JDK: {id}")))?;
+        jdk.alias = normalized_alias;
+        jdk.note = normalized_note;
+        Ok(())
+    })
+}
+
 pub fn remove_jdk(store: &ConfigStore, id: &str) -> Result<Mutation> {
     let _lock = crate::shims::operation_lock(store)?;
     let config = store.load()?;
@@ -266,5 +301,51 @@ mod tests {
             .unwrap();
         assert!(remove_jdk(&store, "jdk").unwrap().config.jdks.is_empty());
         assert!(home.join("keep").is_file());
+    }
+
+    #[test]
+    fn update_jdk_meta_sets_validates_uniqueness_and_clears() {
+        let temp = tempfile::tempdir().unwrap();
+        let store = ConfigStore::new(temp.path().join("jdeck"));
+        store.initialize().unwrap();
+        let h1 = temp.path().join("jdk1");
+        let h2 = temp.path().join("jdk2");
+        fs::create_dir(&h1).unwrap();
+        fs::create_dir(&h2).unwrap();
+        store
+            .update(|config| {
+                for (id, path) in [("j1", h1.clone()), ("j2", h2.clone())] {
+                    config.jdks.push(Jdk {
+                        id: id.into(),
+                        name: id.into(),
+                        version: "21".into(),
+                        major_version: 21,
+                        vendor: "test".into(),
+                        arch: "x86_64".into(),
+                        path,
+                        source: JdkSource::Imported,
+                        size_bytes: 0,
+                        alias: None,
+                        note: None,
+                    });
+                }
+                Ok(())
+            })
+            .unwrap();
+        let updated = update_jdk_meta(
+            &store,
+            "j1",
+            Some("  work  ".into()),
+            Some(" primary ".into()),
+        )
+        .unwrap();
+        assert_eq!(updated.jdks[0].alias.as_deref(), Some("work"));
+        assert_eq!(updated.jdks[0].note.as_deref(), Some("primary"));
+        // Duplicate alias on another JDK is rejected.
+        assert!(update_jdk_meta(&store, "j2", Some("work".into()), None).is_err());
+        // Blank strings clear alias and note.
+        let cleared = update_jdk_meta(&store, "j1", Some("  ".into()), None).unwrap();
+        assert_eq!(cleared.jdks[0].alias, None);
+        assert_eq!(cleared.jdks[0].note, None);
     }
 }

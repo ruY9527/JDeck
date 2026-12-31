@@ -6,6 +6,25 @@ JDeck 的全部版本演进。格式参考 [Keep a Changelog](https://keepachang
 
 ---
 
+## [2.2.0] - 2026-12-31
+
+> 十项功能迭代：JDK 别名/备注编辑 UI 与 CLI `jdk alias`/`note`、统一备份管家桌面端卡片、项目分组标签与状态汇总条、进程雷达导出 JSON & `-Xms`/`server.port`、Download 体积排序、Doctor 健康分布条、CLI `status --json`/`backups --json` 与全量 9 项门禁验证。
+
+### 新增
+
+1. **JDK 别名与备注编辑 UI**（[`management.rs`](crates/jdeck-core/src/management.rs) + [`Installed.tsx`](src/pages/Installed.tsx)）：新增 `update_jdk_meta`（别名唯一性校验），支持内联编辑与清空。
+2. **CLI `jdk alias` / `jdk note` & `ls` 别名展示**（[`main.rs`](crates/jdeck-cli/src/main.rs) / [`jdk.rs`](crates/jdeck-cli/src/jdk.rs)）：支持无 GUI 编辑并在 `ls` 输出 `alias=...`。
+3. **统一备份总览与安全裁剪桌面端卡片**（[`system.rs`](src-tauri/src/commands/system.rs) + [`Settings.tsx`](src/pages/Settings.tsx)）：展示备份份数与总占用，并提供「保留最近 10 份」二次确认清理。
+4. **项目分组标签 `Project.tag`**（[`model.rs`](crates/jdeck-core/src/model.rs) / [`projects.rs`](crates/jdeck-core/src/projects.rs) / [`Projects.tsx`](src/pages/Projects.tsx)）：`#[serde(default)] tag` 向后兼容，支持按标签筛选与内联编辑。
+5. **Projects 状态汇总条**（[`Projects.tsx`](src/pages/Projects.tsx)）：顶部显示 `匹配 / 不一致 / 缺失 JDK` 计数。
+6. **JVM 进程雷达导出 JSON 与 `-Xms` / `server.port` 徽章**（[`Processes.tsx`](src/pages/Processes.tsx)）：新增「复制 JSON」按钮与行内 `-Xms` / `:port` 徽章。
+7. **Download 体积排序**（[`Download.tsx`](src/pages/Download.tsx)）：支持默认/按体积最小排序切换。
+8. **Doctor 顶部健康分布摘要条**（[`Doctor.tsx`](src/pages/Doctor.tsx)）：评分旁展示 `通过 / 警告 / 错误` 计数与水平健康条。
+9. **CLI `status --json` 与 `backups --json`**（[`snapshot_cmd.rs`](crates/jdeck-cli/src/snapshot_cmd.rs) / [`main.rs`](crates/jdeck-cli/src/main.rs)）：实现只读 CLI 100% JSON 化。
+10. **新功能测试与全量门禁**：新增 `update_jdk_meta_sets_validates_uniqueness_and_clears`、`project_tag_defaults_none_and_is_preserved_on_rebind`、`jdk_alias_and_note_update_and_display_in_ls` 与 `status --json`/`backups --json` 集成测试。
+
+---
+
 ## [2.1.0] - 2026-12-31
 
 > 十项功能大版本：项目筛选与漂移巡检、Doctor 报告复制、JDK 别名/备注、进程雷达统计与快捷复制、BuildTools 双镜像速览、统一备份管家、数据目录直达与全局快捷键 `Ctrl/Cmd+1..7`。

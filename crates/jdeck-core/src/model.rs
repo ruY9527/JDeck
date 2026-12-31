@@ -84,6 +84,9 @@ pub struct Project {
     /// Optional project-level Gradle binding. Older configs deserialize to `None`.
     #[serde(default)]
     pub gradle_id: Option<String>,
+    /// Optional user-defined grouping tag (e.g. "work", "oss", "legacy").
+    #[serde(default)]
+    pub tag: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
@@ -510,6 +513,7 @@ mod tests {
             jdk_id: "jdk".into(),
             maven_id: Some(maven.id.clone()),
             gradle_id: None,
+            tag: None,
         };
         config.jdks.push(Jdk {
             id: "jdk".into(),

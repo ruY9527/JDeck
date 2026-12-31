@@ -23,12 +23,12 @@ Usage:
   jdeck-cli gradle cache ls | clean <dir> [--yes]
   jdeck-cli init [--jdk <id|major>] [--maven <id|ver>] [--gradle <id|ver>] [--force]
   jdeck-cli ps [--json]
-  jdeck-cli status [--disk]
+  jdeck-cli status [--disk] [--json]
   jdeck-cli env [--shell sh|pwsh|cmd]
-  jdeck-cli jdk import <dir> | jdk rm <id> [--yes]
+  jdeck-cli jdk import <dir> | jdk rm <id> [--yes] | jdk alias <id> <name|--clear> | jdk note <id> <text|--clear>
   jdeck-cli completions <bash|zsh|pwsh>
   jdeck-cli mirror bench
-  jdeck-cli backups [prune --keep <N> [--yes]]
+  jdeck-cli backups [--json | prune --keep <N> [--yes]]
   jdeck-cli snapshot export | preview <file> | apply <file> [--mirrors] [--preferences] [--activate]
   jdeck-cli doctor [--json] [--strict]
 
@@ -53,13 +53,15 @@ Commands:
   gradle cache ...      List or clean Gradle cache subdirectories (--yes to delete)
   init                  Create a repository .jdeck.json toolchain file
   ps [--json]           List running JVM processes (optionally as JSON)
-  status [--disk]       Show compact JDK, Maven, Gradle, mirror and terminal status
+  status [--disk]       Show compact status (--json for JSON output)
   env [--shell name]    Print eval-ready environment exports (sh/pwsh/cmd)
   jdk import <dir>      Register an existing local JDK directory
   jdk rm <id> [--yes]   Remove a registered JDK (--yes to actually delete)
+  jdk alias <id> <val>  Set or --clear a JDK alias
+  jdk note <id> <text>  Set or --clear a JDK note
   completions <shell>   Print shell completions (bash/zsh/pwsh)
   mirror bench          Measure read-only HTTPS latency for curated mirrors
-  backups ...           List or safely prune <JDECK_HOME>/backups/
+  backups [--json]      List or safely prune <JDECK_HOME>/backups/
   snapshot ...          Export, preview or apply a sanitized environment snapshot
   doctor [--json]       Run read-only diagnostics (--strict fails on warnings)
 
@@ -202,9 +204,51 @@ fn run() -> Result<(), CliError> {
                         println!("path={}", target.path.display());
                     }
                 }
+                [action, id, value] if action == "alias" => {
+                    let config = store.load()?;
+                    let current = config
+                        .jdks
+                        .iter()
+                        .find(|jdk| jdk.id == *id)
+                        .ok_or_else(|| CliError::runtime(format!("JDK '{id}' not found")))?;
+                    let next_alias = if value == "--clear" {
+                        None
+                    } else {
+                        Some(value.clone())
+                    };
+                    jdeck_core::management::update_jdk_meta(
+                        &store,
+                        id,
+                        next_alias.clone(),
+                        current.note.clone(),
+                    )?;
+                    println!("id={id}");
+                    println!("alias={}", next_alias.as_deref().unwrap_or(""));
+                }
+                [action, id, value] if action == "note" => {
+                    let config = store.load()?;
+                    let current = config
+                        .jdks
+                        .iter()
+                        .find(|jdk| jdk.id == *id)
+                        .ok_or_else(|| CliError::runtime(format!("JDK '{id}' not found")))?;
+                    let next_note = if value == "--clear" {
+                        None
+                    } else {
+                        Some(value.clone())
+                    };
+                    jdeck_core::management::update_jdk_meta(
+                        &store,
+                        id,
+                        current.alias.clone(),
+                        next_note.clone(),
+                    )?;
+                    println!("id={id}");
+                    println!("note={}", next_note.as_deref().unwrap_or(""));
+                }
                 _ => {
                     return Err(CliError::usage(
-                        "Usage: jdeck-cli jdk <import <dir>|rm <id> [--yes]>",
+                        "Usage: jdeck-cli jdk <import <dir>|rm <id> [--yes]|alias <id> <name|--clear>|note <id> <text|--clear>>",
                     ));
                 }
             }
@@ -219,6 +263,10 @@ fn run() -> Result<(), CliError> {
                     println!("dir={}", summary.directory.display());
                     println!("count={}", summary.count);
                     println!("bytes={}", summary.total_bytes);
+                }
+                [flag] if flag == "--json" => {
+                    let summary = jdeck_core::backups::list_backups(&store)?;
+                    println!("{}", jdeck_core::backups::backups_to_pretty_json(&summary)?);
                 }
                 [action, flag, n, rest @ ..] if action == "prune" && flag == "--keep" => {
                     let keep = n.parse::<usize>().map_err(|_| {

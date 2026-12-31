@@ -503,6 +503,7 @@ pub fn bind_project(
             gradle_id: previous
                 .as_ref()
                 .and_then(|project| project.gradle_id.clone()),
+            tag: previous.as_ref().and_then(|project| project.tag.clone()),
         });
         config.projects.sort_by(|a, b| a.path.cmp(&b.path));
         Ok(())
@@ -590,6 +591,28 @@ pub fn bind_project_gradle(
             .find(|project| same_path(&project.path, &path))
             .ok_or_else(|| Error::Invalid("Bind a JDK to this project first".into()))?;
         project.gradle_id = gradle_id.map(ToOwned::to_owned);
+        Ok(())
+    })
+}
+
+/// Set or clear the optional grouping tag for an already bound project.
+pub fn bind_project_tag(
+    store: &ConfigStore,
+    path: impl AsRef<Path>,
+    tag: Option<&str>,
+) -> Result<Config> {
+    let path = checked_directory(path.as_ref())?;
+    let normalized = tag
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(ToOwned::to_owned);
+    store.update(|config| {
+        let project = config
+            .projects
+            .iter_mut()
+            .find(|project| same_path(&project.path, &path))
+            .ok_or_else(|| Error::Invalid("Bind a JDK to this project first".into()))?;
+        project.tag = normalized;
         Ok(())
     })
 }
@@ -960,5 +983,27 @@ mod tests {
                 .as_deref(),
             Some("gradlew 8.10.2")
         );
+    }
+
+    #[test]
+    fn project_tag_defaults_none_and_is_preserved_on_rebind() {
+        let (temp, store, _) = fixture();
+        let project = temp.path().join("tagged");
+        fs::create_dir(&project).unwrap();
+        let bound = bind_project(&store, &project, "jdk-11", false).unwrap();
+        assert_eq!(bound.projects[0].tag, None);
+        let tagged = bind_project_tag(&store, &project, Some("  work  ")).unwrap();
+        assert_eq!(tagged.projects[0].tag.as_deref(), Some("work"));
+        let rebound = bind_project(&store, &project, "jdk-11", false).unwrap();
+        assert_eq!(rebound.projects[0].tag.as_deref(), Some("work"));
+        let cleared = bind_project_tag(&store, &project, Some("   ")).unwrap();
+        assert_eq!(cleared.projects[0].tag, None);
+        // Older serialized Project JSON without `tag` still parses.
+        let legacy = serde_json::json!({
+            "path": project,
+            "jdk_id": "jdk-11"
+        });
+        let parsed: Project = serde_json::from_value(legacy).unwrap();
+        assert_eq!(parsed.tag, None);
     }
 }

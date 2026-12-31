@@ -38,6 +38,9 @@ export function Projects() {
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | "matched" | "mismatch" | "missing_jdk">("all");
+  const [tagFilter, setTagFilter] = useState<string>("all");
+  const [editingTagPath, setEditingTagPath] = useState<string | null>(null);
+  const [tagDraft, setTagDraft] = useState("");
   const disabled = busy || pending !== null;
 
   const refresh = useCallback(async () => {
@@ -87,6 +90,13 @@ export function Projects() {
     catch (reason) { setError(String(reason)); }
     finally { setPending(null); }
   }
+  async function bindTag(path: string, tag: string) {
+    if (disabled) return;
+    setPending(path); setError(null);
+    try { await finish(await api.bindProjectTag(path, tag.trim() || null)); setEditingTagPath(null); }
+    catch (reason) { setError(String(reason)); }
+    finally { setPending(null); }
+  }
   async function unbind(path: string) {
     if (disabled) return;
     setPending(path); setError(null);
@@ -112,12 +122,17 @@ export function Projects() {
     finally { setPending(null); }
   }
 
+  const tags = Array.from(new Set(items.map((item) => item.binding.tag).filter((value): value is string => !!value))).sort();
+  const matchedCount = items.filter((item) => item.recommendation_status === "matched").length;
+  const mismatchCount = items.filter((item) => item.recommendation_status === "mismatch").length;
+  const missingJdkCount = items.filter((item) => item.recommendation_status === "missing_jdk").length;
   const filteredItems = items.filter((item) => {
     if (statusFilter !== "all" && item.recommendation_status !== statusFilter) return false;
+    if (tagFilter !== "all" && item.binding.tag !== tagFilter) return false;
     const needle = query.trim().toLowerCase();
     if (!needle) return true;
     const name = item.inspection?.name ?? item.binding.path.split(/[\\/]/).at(-1) ?? item.binding.path;
-    return name.toLowerCase().includes(needle) || item.binding.path.toLowerCase().includes(needle);
+    return name.toLowerCase().includes(needle) || item.binding.path.toLowerCase().includes(needle) || (item.binding.tag ?? "").toLowerCase().includes(needle);
   });
   const draftRecommended = matchingJdk(config, draft?.recommended_major ?? null);
   return <div>
@@ -162,9 +177,14 @@ export function Projects() {
         <Search className="pointer-events-none absolute left-3 top-2.5 size-4 text-muted-foreground" />
         <input className="field field-search w-full" aria-label={t("projects.search.aria")} placeholder={t("projects.search.placeholder")} value={query} onChange={(event) => setQuery(event.target.value)} />
       </div>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         {(["all", "matched", "mismatch", "missing_jdk"] as const).map((key) => <button key={key} type="button" className={`badge cursor-pointer ${statusFilter === key ? "bg-primary/15 text-primary" : ""}`} onClick={() => setStatusFilter(key)}>{t(key === "all" ? "processes.filterAll" : key === "matched" ? "projects.status.matched" : key === "mismatch" ? "projects.status.mismatch" : "projects.status.missingJdk")}</button>)}
+        <span className="ml-auto text-xs text-muted-foreground">{t("projects.summary", { matched: matchedCount, mismatch: mismatchCount, missing: missingJdkCount })}</span>
       </div>
+      {tags.length > 0 && <div className="flex flex-wrap items-center gap-2">
+        <button type="button" className={`badge cursor-pointer ${tagFilter === "all" ? "bg-primary/15 text-primary" : ""}`} onClick={() => setTagFilter("all")}>{t("projects.tag.all")}</button>
+        {tags.map((tag) => <button key={tag} type="button" className={`badge cursor-pointer ${tagFilter === tag ? "bg-primary/15 text-primary" : ""}`} onClick={() => setTagFilter(tag)}>#{tag}</button>)}
+      </div>}
     </div>}
     {loading && <p role="status" className="panel text-sm text-muted-foreground">{t("projects.list.loading")}</p>}
     {!loading && items.length === 0 && !draft && <div className="panel py-12 text-center">
@@ -188,7 +208,17 @@ export function Projects() {
               {item.inspection?.declared_maven && <span className={`badge ${item.binding.maven_id && config?.mavens.find((m) => m.id === item.binding.maven_id)?.version !== item.inspection.declared_maven ? "text-amber-600" : ""}`}>{t("projects.card.declaredMaven", { version: item.inspection.declared_maven })}</span>}
               {item.inspection?.declared_gradle && <span className={`badge ${item.binding.gradle_id && config?.gradles.find((g) => g.id === item.binding.gradle_id)?.version !== item.inspection.declared_gradle ? "text-amber-600" : ""}`}>{t("projects.card.declaredGradle", { version: item.inspection.declared_gradle })}</span>}
               <span className={`badge ${item.recommendation_status === "mismatch" || item.recommendation_status === "missing_jdk" || !item.directory_exists ? "text-destructive" : ""}`}>{t(statusKey(item))}</span>
+              {item.binding.tag ? (
+                <button type="button" className="badge cursor-pointer bg-primary/10 text-primary" onClick={() => { setEditingTagPath(item.binding.path); setTagDraft(item.binding.tag ?? ""); }}>#{item.binding.tag}</button>
+              ) : (
+                <button type="button" className="badge cursor-pointer text-muted-foreground" onClick={() => { setEditingTagPath(item.binding.path); setTagDraft(""); }}>{t("projects.tag.add")}</button>
+              )}
             </div>
+            {editingTagPath === item.binding.path && <form className="mt-2 flex flex-wrap items-center gap-2" onSubmit={(event) => { event.preventDefault(); void bindTag(item.binding.path, tagDraft); }}>
+              <input className="field w-40 text-xs" placeholder={t("projects.tag.placeholder")} aria-label={t("projects.tag.placeholder")} value={tagDraft} onChange={(e) => setTagDraft(e.target.value)} disabled={disabled} />
+              <Button type="submit" size="sm" variant="outline" disabled={disabled}>{t("installed.meta.save")}</Button>
+              <Button type="button" size="sm" variant="ghost" disabled={disabled} onClick={() => setEditingTagPath(null)}>{t("common.cancel")}</Button>
+            </form>}
             <p className="mt-2 break-all text-xs text-muted-foreground">{item.binding.path}</p>
             <p className="mt-2 text-xs text-muted-foreground">{recommended !== null ? t("projects.card.recommended", { major: recommended, source: item.inspection?.recommendation_source ?? t("common.unknown") }) : t("projects.card.noBuildVersion")}{versionFile}</p>
           </div>

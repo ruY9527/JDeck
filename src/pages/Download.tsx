@@ -39,7 +39,7 @@ function Job({ job }: { job: DownloadProgress }) {
 export function Download() {
   const { jobs, startDownload, config, downloadMajor, consumeDownloadMajor } = useDeck();
   const { t } = useI18n();
-  const [version, setVersion] = useState("LTS"); const [distribution,setDistribution] = useState(""); const [search,setSearch] = useState("");
+  const [version, setVersion] = useState("LTS"); const [distribution,setDistribution] = useState(""); const [search,setSearch] = useState(""); const [sortOrder, setSortOrder] = useState<"default" | "size">("default");
   const [packages,setPackages] = useState<Package[]>([]); const [loading,setLoading] = useState(false); const [error,setError] = useState<string | null>(null); const [refresh,setRefresh] = useState(0);
   const generation = useRef(0);
   useEffect(() => {
@@ -62,7 +62,9 @@ export function Download() {
     }, 180);
     return () => { disposed = true; window.clearTimeout(timer); };
   },[version,distribution,refresh,config?.proxy.enabled,config?.proxy.url]);
-  const filtered = packages.filter((item) => `${item.distribution} ${item.java_version} ${item.filename}`.toLowerCase().includes(search.toLowerCase()));
+  const filtered = packages
+    .filter((item) => `${item.distribution} ${item.java_version} ${item.filename}`.toLowerCase().includes(search.toLowerCase()))
+    .sort((a, b) => sortOrder === "size" ? (a.size || Number.MAX_SAFE_INTEGER) - (b.size || Number.MAX_SAFE_INTEGER) : 0);
   const allJobs = Object.values(jobs); const activeCount = allJobs.filter(isActiveJob).length;
   const versionFilters = ["All", "LTS", "25", "21", "17", "11", "8"];
   return <div>
@@ -80,6 +82,7 @@ export function Download() {
           {[["temurin","Temurin"],["graalvm_community","GraalVM Community"],["corretto","Corretto"],["zulu","Zulu"],["microsoft","Microsoft"],["liberica","Liberica"]].map(([id,label]) => <option key={id} value={id}>{label}</option>)}
         </select>
         <label className="relative min-w-0 flex-1"><Search className="absolute left-3 top-3 size-4 text-muted-foreground" /><input aria-label={t("download.search.aria")} className="field field-search w-full" placeholder={t("download.search.placeholder")} value={search} onChange={(e) => setSearch(e.target.value)} /></label>
+        <button type="button" className={`badge cursor-pointer ${sortOrder === "size" ? "bg-primary/15 text-primary" : ""}`} onClick={() => setSortOrder((prev) => prev === "default" ? "size" : "default")}>{sortOrder === "size" ? t("download.sort.smallest") : t("download.sort.default")}</button>
       </div>
     </div>
     {error && <div role="alert" className="panel mb-4 border-destructive/30"><p className="break-words text-sm text-destructive">{error}</p><p className="hint mt-2">{t("download.error.hint")}</p><Button className="mt-3" variant="outline" onClick={() => setRefresh((n) => n+1)}>{t("common.retry")}</Button></div>}

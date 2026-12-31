@@ -303,6 +303,7 @@ fn removal_protects_project_bindings_and_managed_directories() {
                 jdk_id: "unused".into(),
                 maven_id: Some(install.id.clone()),
                 gradle_id: None,
+                tag: None,
             });
             Ok(())
         })
@@ -328,6 +329,7 @@ fn removal_protects_project_bindings_and_managed_directories() {
                 jdk_id: "jdk".into(),
                 maven_id: Some(install.id.clone()),
                 gradle_id: None,
+                tag: None,
             });
             Ok(())
         })

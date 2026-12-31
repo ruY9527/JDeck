@@ -77,6 +77,7 @@ fn real_shim_switches_between_two_projects_and_the_global_jdk() {
             jdk_id: jdk_id.into(),
             maven_id: None,
             gradle_id: None,
+            tag: None,
         });
     }
     fs::create_dir(home.join("backups")).unwrap();

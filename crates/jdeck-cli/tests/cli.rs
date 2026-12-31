@@ -409,6 +409,9 @@ fn json_list_commands_emit_valid_json() {
         &["maven", "ls", "--json"][..],
         &["gradle", "ls", "--json"][..],
         &["doctor", "--json"][..],
+        &["status", "--json"][..],
+        &["status", "--disk", "--json"][..],
+        &["backups", "--json"][..],
     ] {
         let output = fixture.run(args);
         assert_success(&output);
@@ -416,6 +419,26 @@ fn json_list_commands_emit_valid_json() {
             .unwrap_or_else(|e| panic!("invalid JSON for {args:?}: {e}\n{}", stdout(&output)));
         assert!(parsed.is_array() || parsed.is_object());
     }
+}
+
+#[test]
+fn jdk_alias_and_note_update_and_display_in_ls() {
+    let fixture = Fixture::new();
+    let set_alias = fixture.run(&["jdk", "alias", "jdk17-latest", "work"]);
+    assert_success(&set_alias);
+    assert!(stdout(&set_alias).contains("alias=work"));
+
+    let set_note = fixture.run(&["jdk", "note", "jdk17-latest", "primary"]);
+    assert_success(&set_note);
+    assert!(stdout(&set_note).contains("note=primary"));
+
+    let ls = fixture.run(&["ls"]);
+    assert_success(&ls);
+    assert!(stdout(&ls).contains("alias=work"));
+
+    let cleared = fixture.run(&["jdk", "alias", "jdk17-latest", "--clear"]);
+    assert_success(&cleared);
+    assert!(stdout(&cleared).contains("alias=\n"));
 }
 
 #[test]

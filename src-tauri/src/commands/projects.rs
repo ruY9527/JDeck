@@ -71,6 +71,20 @@ pub async fn bind_project_gradle(
 }
 
 #[tauri::command]
+pub async fn bind_project_tag(
+    app: tauri::AppHandle,
+    path: std::path::PathBuf,
+    tag: Option<String>,
+) -> Result<Config, String> {
+    let store = app.state::<ConfigStore>().inner().clone();
+    let config =
+        blocking(move || jdeck_core::projects::bind_project_tag(&store, path, tag.as_deref()))
+            .await?;
+    notify(&app, &config);
+    Ok(config)
+}
+
+#[tauri::command]
 pub async fn unbind_project(
     app: tauri::AppHandle,
     path: std::path::PathBuf,

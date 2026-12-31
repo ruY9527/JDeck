@@ -83,6 +83,20 @@ pub async fn setup_environment(app: tauri::AppHandle) -> Result<Config, String> 
 }
 
 #[tauri::command]
+pub async fn update_jdk_meta(
+    app: tauri::AppHandle,
+    id: String,
+    alias: Option<String>,
+    note: Option<String>,
+) -> Result<Config, String> {
+    let store = app.state::<ConfigStore>().inner().clone();
+    let config =
+        blocking(move || jdeck_core::management::update_jdk_meta(&store, &id, alias, note)).await?;
+    notify(&app, &config);
+    Ok(config)
+}
+
+#[tauri::command]
 pub async fn remove_jdk(app: tauri::AppHandle, id: String) -> Result<Config, String> {
     let store = app.state::<ConfigStore>().inner().clone();
     let result = blocking(move || jdeck_core::management::remove_jdk(&store, &id)).await?;
