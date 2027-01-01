@@ -84,7 +84,9 @@ export const api = {
   doctorFix: (id: string) => call<Config>("doctor_fix", { id }),
   openDataDir: (subdir?: "home" | "backups" | "dumps") => call<void>("open_data_dir", { subdir }),
   listBackups: () => call<import("./types").BackupSummary>("list_backups"),
+  previewPruneBackups: (keep: number) => call<[number, number]>("preview_prune_backups", { keep }),
   pruneBackups: (keep: number) => call<[number, number]>("prune_backups", { keep }),
+  testProxy: (enabled: boolean, url: string) => call<import("./types").MirrorProbeResult>("test_proxy", { enabled, url }),
   benchMirrors: () => call<import("./types").MirrorProbeResult[]>("bench_mirrors"),
   restoreEnvironment: (backup: string) => call<Config>("restore_environment", { backup }),
 };

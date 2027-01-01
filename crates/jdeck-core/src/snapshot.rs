@@ -27,6 +27,10 @@ pub struct SnapshotJdk {
     pub version: String,
     pub arch: String,
     pub is_global: bool,
+    #[serde(default)]
+    pub alias: Option<String>,
+    #[serde(default)]
+    pub note: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -249,6 +253,8 @@ pub fn export_snapshot(store: &ConfigStore, profile: &Path) -> Result<Snapshot> 
                 version: jdk.version.clone(),
                 arch: jdk.arch.clone(),
                 is_global: config.global_jdk_id.as_deref() == Some(jdk.id.as_str()),
+                alias: jdk.alias.clone(),
+                note: jdk.note.clone(),
             })
             .collect(),
         mavens: config
@@ -726,6 +732,8 @@ mod tests {
             version: "1.8.0_432".into(),
             arch: "x86_64".into(),
             is_global: false,
+            alias: None,
+            note: None,
         });
         snapshot.preferences.theme = "light".into();
         let preview = preview_snapshot(&store, &profile, &snapshot).unwrap();
@@ -827,5 +835,30 @@ mod tests {
         let preview = preview_snapshot(&store, &profile, &with_missing).unwrap();
         assert_eq!(preview.missing_gradles.len(), 1);
         assert_eq!(preview.missing_gradles[0].version, "9.0.0");
+    }
+
+    #[test]
+    fn snapshot_jdk_preserves_alias_and_note_and_parses_legacy() {
+        let (_temp, store, profile) = fixture(true);
+        store
+            .update(|config| {
+                config.jdks[0].alias = Some("work17".into());
+                config.jdks[0].note = Some("Primary backend".into());
+                Ok(())
+            })
+            .unwrap();
+        let snapshot = export_snapshot(&store, &profile).unwrap();
+        assert_eq!(snapshot.jdks[0].alias.as_deref(), Some("work17"));
+        assert_eq!(snapshot.jdks[0].note.as_deref(), Some("Primary backend"));
+
+        // Legacy snapshot without alias/note still deserializes cleanly.
+        let mut value: serde_json::Value = serde_json::to_value(&snapshot).unwrap();
+        for item in value["jdks"].as_array_mut().unwrap() {
+            item.as_object_mut().unwrap().remove("alias");
+            item.as_object_mut().unwrap().remove("note");
+        }
+        let legacy = parse_snapshot(&serde_json::to_vec(&value).unwrap()).unwrap();
+        assert_eq!(legacy.jdks[0].alias, None);
+        assert_eq!(legacy.jdks[0].note, None);
     }
 }

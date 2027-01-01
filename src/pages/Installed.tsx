@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { AlertTriangle, Check, ChevronDown, ChevronUp, Coffee, Copy, FolderInput, FolderOpen, HardDrive, LoaderCircle, Pencil, Play, RefreshCw, Trash2 } from "lucide-react";
+import { AlertTriangle, Check, ChevronDown, ChevronUp, Coffee, Copy, FolderInput, FolderOpen, HardDrive, LoaderCircle, Pencil, Play, RefreshCw, Search, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { TerminalConnection } from "@/components/TerminalConnection";
 import { useI18n } from "@/i18n";
@@ -23,8 +23,22 @@ export function Installed() {
   const [draftAlias, setDraftAlias] = useState("");
   const [draftNote, setDraftNote] = useState("");
   const [metaBusy, setMetaBusy] = useState(false);
+  const [jdkQuery, setJdkQuery] = useState("");
+  const [vendorFilter, setVendorFilter] = useState("all");
   const jdks = config?.jdks ?? [];
   const active = jdks.find((jdk) => jdk.id === config?.global_jdk_id);
+  const vendors = useMemo(() => Array.from(new Set(jdks.map((jdk) => jdk.vendor))).sort(), [jdks]);
+  const totalSizeMb = useMemo(() => (jdks.reduce((sum, jdk) => sum + jdk.size_bytes, 0) / (1024 * 1024)).toFixed(0), [jdks]);
+  const ltsCount = useMemo(() => jdks.filter((jdk) => [8, 11, 17, 21, 25].includes(jdk.major_version)).length, [jdks]);
+  const filteredJdks = useMemo(() => {
+    const needle = jdkQuery.trim().toLowerCase();
+    return jdks.filter((jdk) => {
+      if (vendorFilter !== "all" && jdk.vendor !== vendorFilter) return false;
+      if (!needle) return true;
+      return [jdk.name, jdk.version, jdk.vendor, jdk.arch, jdk.id, jdk.alias ?? "", jdk.note ?? ""]
+        .some((value) => value.toLowerCase().includes(needle));
+    });
+  }, [jdks, jdkQuery, vendorFilter]);
   useEffect(() => { setVerification(""); setCopied(false); setCopiedExport(false); }, [active?.id]);
 
   const beginEditMeta = (jdk: Jdk) => {
@@ -130,12 +144,22 @@ export function Installed() {
         <Button type="submit" disabled={busy || !path.trim()}>{t("installed.import.submit")}</Button>
       </form>
     </section>
-    <div className="mb-3 flex items-center justify-between">
+    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
       <h2 className="text-sm font-semibold">{t("installed.list.title")}</h2>
-      <span className="text-xs text-muted-foreground">{t("installed.list.count", { count: jdks.length })}</span>
+      <span className="text-xs text-muted-foreground">{t("installed.list.summary", { count: jdks.length, lts: ltsCount, mb: totalSizeMb })}</span>
     </div>
+    {jdks.length > 0 && <div className="panel mb-3 space-y-3">
+      <div className="relative">
+        <Search className="pointer-events-none absolute left-3 top-2.5 size-4 text-muted-foreground" />
+        <input className="field field-search w-full" aria-label={t("installed.search.aria")} placeholder={t("installed.search.placeholder")} value={jdkQuery} onChange={(e) => setJdkQuery(e.target.value)} />
+      </div>
+      {vendors.length > 1 && <div className="flex flex-wrap gap-2">
+        <button type="button" className={`badge cursor-pointer ${vendorFilter === "all" ? "bg-primary/15 text-primary" : ""}`} onClick={() => setVendorFilter("all")}>{t("processes.filterAll")}</button>
+        {vendors.map((vendor) => <button key={vendor} type="button" className={`badge cursor-pointer ${vendorFilter === vendor ? "bg-primary/15 text-primary" : ""}`} onClick={() => setVendorFilter(vendor)}>{vendor}</button>)}
+      </div>}
+    </div>}
     <div className="space-y-3">
-      {jdks.map((jdk) => {
+      {filteredJdks.map((jdk) => {
         const source = jdk.source === "managed" ? t("installed.source.managed") : t("installed.source.imported");
         return <article key={jdk.id} className="panel">
           <div className="flex items-start gap-3">
@@ -166,6 +190,10 @@ export function Installed() {
         </article>;
       })}
       {!jdks.length && <div className="rounded-xl border border-dashed border-border p-10 text-center"><HardDrive className="mx-auto mb-3 size-8 text-muted-foreground" /><p className="text-sm text-muted-foreground">{busy ? t("installed.list.scanning") : t("installed.list.empty")}</p></div>}
+      {jdks.length > 0 && !filteredJdks.length && <div className="rounded-xl border border-dashed border-border p-8 text-center">
+        <p className="text-sm text-muted-foreground">{t("installed.search.empty")}</p>
+        <Button className="mt-3" size="sm" variant="outline" onClick={() => { setJdkQuery(""); setVendorFilter("all"); }}>{t("installed.search.clear")}</Button>
+      </div>}
     </div>
     {warnings.length > 0 && <details className="panel mt-5 text-sm text-muted-foreground"><summary className="cursor-pointer">{t("installed.warnings.summary", { count: warnings.length })}</summary><ul className="mt-3 list-inside list-disc space-y-2">{warnings.map((warning, index) => <li key={index} className="break-words">{warning}</li>)}</ul></details>}
     {deleting && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-8" onClick={() => setDeleting(null)}>

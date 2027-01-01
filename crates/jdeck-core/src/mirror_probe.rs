@@ -111,6 +111,15 @@ pub fn bench_mirrors(proxy: &ProxyConfig) -> Vec<MirrorProbeResult> {
     results
 }
 
+/// Probe HTTPS connectivity through the configured proxy (or directly if disabled).
+pub fn test_proxy(proxy: &ProxyConfig) -> MirrorProbeResult {
+    probe_preset(
+        MirrorPreset::Official,
+        "https://repo.maven.apache.org/maven2/",
+        proxy,
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

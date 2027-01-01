@@ -9,7 +9,7 @@ import { useDeck } from "@/stores/deck";
 export function Doctor() {
   const { acceptConfig, setError, config } = useDeck();
   const { t } = useI18n();
-  const [report,setReport] = useState<DoctorReport | null>(null); const [busy,setBusy] = useState(false); const [backup,setBackup] = useState(""); const [confirm,setConfirm] = useState(false); const [copied,setCopied] = useState<"md" | "json" | null>(null);
+  const [report,setReport] = useState<DoctorReport | null>(null); const [busy,setBusy] = useState(false); const [backup,setBackup] = useState(""); const [confirm,setConfirm] = useState(false); const [copied,setCopied] = useState<"md" | "json" | null>(null); const [statusFilter,setStatusFilter] = useState<"all" | "issues" | "passed">("all");
   const copyReport = async (format: "md" | "json") => {
     if (!report) return;
     const text = format === "json"
@@ -43,9 +43,10 @@ export function Doctor() {
           const total = Math.max(report.checks.length, 1);
           return <div className="mt-3 space-y-2">
             <div className="flex flex-wrap gap-2 text-xs">
-              <span className="badge text-emerald-600">{t("doctor.summary.passed", { count: passed })}</span>
-              <span className="badge text-amber-600">{t("doctor.summary.warning", { count: warning })}</span>
-              <span className="badge text-destructive">{t("doctor.summary.error", { count: error })}</span>
+              <button type="button" className={`badge cursor-pointer ${statusFilter === "all" ? "bg-primary/15 text-primary" : ""}`} onClick={() => setStatusFilter("all")}>{t("processes.filterAll")}</button>
+              <button type="button" className={`badge cursor-pointer text-emerald-600 ${statusFilter === "passed" ? "bg-emerald-500/15" : ""}`} onClick={() => setStatusFilter("passed")}>{t("doctor.summary.passed", { count: passed })}</button>
+              <button type="button" className={`badge cursor-pointer text-amber-600 ${statusFilter === "issues" ? "bg-amber-500/15" : ""}`} onClick={() => setStatusFilter("issues")}>{t("doctor.summary.warning", { count: warning })}</button>
+              <button type="button" className={`badge cursor-pointer text-destructive ${statusFilter === "issues" ? "bg-destructive/15" : ""}`} onClick={() => setStatusFilter("issues")}>{t("doctor.summary.error", { count: error })}</button>
             </div>
             <div className="flex h-2 w-full overflow-hidden rounded-full bg-muted">
               <div className="bg-emerald-500" style={{ width: `${(passed / total) * 100}%` }} />
@@ -56,7 +57,7 @@ export function Doctor() {
         })()}
       </div>
     </section>
-    <div className="space-y-3">{report?.checks.map((check) => {
+    <div className="space-y-3">{report?.checks.filter((check) => statusFilter === "all" ? true : statusFilter === "passed" ? check.status === "passed" : check.status !== "passed").map((check) => {
       const Icon = check.status === "passed" ? CheckCircle2 : check.status === "warning" ? AlertTriangle : CircleX;
       return <article key={check.id} className="panel">
         <div className="flex items-start gap-3">

@@ -61,7 +61,7 @@ export function CommandPalette({ open, onOpen, onClose, onNavigate }: Props) {
         id: `jdk:${jdk.id}`,
         label: t("palette.command.jdk", { version: jdk.version, name: jdk.alias ? `${jdk.name} (${jdk.alias})` : jdk.name }),
         group: t("palette.group.jdk"),
-        keywords: `${jdk.id} ${jdk.vendor} ${jdk.major_version} ${jdk.alias ?? ""}`,
+        keywords: `${jdk.id} ${jdk.vendor} ${jdk.major_version} ${jdk.alias ?? ""} ${jdk.note ?? ""}`,
         run: () => activate(jdk.id),
       });
     }
@@ -115,7 +115,7 @@ export function CommandPalette({ open, onOpen, onClose, onNavigate }: Props) {
         id: `project:${binding.path}`,
         label: t("palette.command.project", { name }),
         group: t("palette.group.project"),
-        keywords: binding.path,
+        keywords: `${binding.path} ${binding.tag ?? ""}`,
         run: () => api.openProjectDirectory(binding.path),
       });
     }
@@ -209,6 +209,23 @@ export function CommandPalette({ open, onOpen, onClose, onNavigate }: Props) {
         group: t("palette.group.action"),
         keywords: "jdeck home directory data folder open",
         run: async () => { await api.openDataDir("home"); },
+      },
+      {
+        id: "action:open-dumps",
+        label: t("settings.dirs.dumps"),
+        group: t("palette.group.action"),
+        keywords: "dumps thread dump folder open jvm",
+        run: async () => { await api.openDataDir("dumps"); },
+      },
+      {
+        id: "action:copy-snapshot",
+        label: t("snapshot.copy"),
+        group: t("palette.group.action"),
+        keywords: "snapshot export json copy sanitized",
+        run: async () => {
+          const snapshot = await api.exportSnapshot();
+          await navigator.clipboard.writeText(JSON.stringify(snapshot, null, 2));
+        },
       },
       {
         id: "action:copy-doctor-md",

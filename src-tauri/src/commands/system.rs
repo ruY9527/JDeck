@@ -169,6 +169,21 @@ pub async fn prune_backups(app: tauri::AppHandle, keep: usize) -> Result<(usize,
 }
 
 #[tauri::command]
+pub async fn preview_prune_backups(
+    app: tauri::AppHandle,
+    keep: usize,
+) -> Result<(usize, u64), String> {
+    let store = app.state::<ConfigStore>().inner().clone();
+    blocking(move || jdeck_core::backups::prune_backups(&store, keep, true)).await
+}
+
+#[tauri::command]
+pub async fn test_proxy(enabled: bool, url: String) -> Result<MirrorProbeResult, String> {
+    let proxy = jdeck_core::model::ProxyConfig { enabled, url };
+    blocking(move || Ok(jdeck_core::mirror_probe::test_proxy(&proxy))).await
+}
+
+#[tauri::command]
 pub async fn bench_mirrors(app: tauri::AppHandle) -> Result<Vec<MirrorProbeResult>, String> {
     let store = app.state::<ConfigStore>().inner().clone();
     blocking(move || {

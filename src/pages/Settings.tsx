@@ -3,7 +3,7 @@ import { Download, FileJson, FolderOpen, Languages, LoaderCircle, RefreshCw, Sav
 import { Button } from "@/components/ui/button";
 import { useI18n, type Language, type MessageKey } from "@/i18n";
 import { api } from "@/lib/ipc";
-import { settingsFromConfig, type BackupSummary, type Settings as SettingsValue, type SnapshotPreview, type UpdateCheckResult } from "@/lib/types";
+import { settingsFromConfig, type BackupSummary, type MirrorProbeResult, type Settings as SettingsValue, type SnapshotPreview, type UpdateCheckResult } from "@/lib/types";
 import { useDeck } from "@/stores/deck";
 
 export function Settings() {
@@ -24,17 +24,49 @@ export function Settings() {
   const [backups, setBackups] = useState<BackupSummary | null>(null);
   const [backupBusy, setBackupBusy] = useState(false);
   const [confirmPrune, setConfirmPrune] = useState(false);
+  const [backupKeep, setBackupKeep] = useState(10);
+  const [prunePreview, setPrunePreview] = useState<[number, number] | null>(null);
+  const [showBackupsList, setShowBackupsList] = useState(false);
   const [backupNotice, setBackupNotice] = useState<string | null>(null);
+  const [proxyTesting, setProxyTesting] = useState(false);
+  const [proxyResult, setProxyResult] = useState<MirrorProbeResult | null>(null);
+  const [showPasteSnapshot, setShowPasteSnapshot] = useState(false);
+  const [pasteText, setPasteText] = useState("");
   useEffect(() => { if (config && !dirty) setDraft(settingsFromConfig(config)); }, [config, dirty]);
   useEffect(() => { void api.listBackups().then(setBackups).catch(() => {}); }, []);
+  const openPruneConfirm = async () => {
+    setBackupBusy(true);
+    try {
+      setPrunePreview(await api.previewPruneBackups(backupKeep));
+      setConfirmPrune(true);
+    } catch (cause) { setSnapshotError(String(cause)); }
+    finally { setBackupBusy(false); }
+  };
   const pruneBackups = async () => {
     setConfirmPrune(false); setBackupBusy(true); setBackupNotice(null);
     try {
-      const [removed, freed] = await api.pruneBackups(10);
+      const [removed, freed] = await api.pruneBackups(backupKeep);
       setBackups(await api.listBackups());
       setBackupNotice(t("settings.backups.pruned", { count: removed, mb: (freed / (1024 * 1024)).toFixed(2) }));
     } catch (cause) { setSnapshotError(String(cause)); }
     finally { setBackupBusy(false); }
+  };
+  const testProxy = async () => {
+    if (!draft) return;
+    setProxyTesting(true); setProxyResult(null);
+    try { setProxyResult(await api.testProxy(draft.proxy.enabled, draft.proxy.url)); }
+    catch (cause) { setProxyResult({ preset: "official", url: "", reachable: false, latency_ms: null, status_code: null, error: String(cause) }); }
+    finally { setProxyTesting(false); }
+  };
+  const previewPastedSnapshot = async () => {
+    if (!pasteText.trim()) return;
+    setSnapshotBusy(true); setSnapshotError(null); setSnapshotNotice(null);
+    try {
+      setSnapshotJson(pasteText);
+      setSnapshotPreview(await api.previewSnapshot(pasteText));
+      setShowPasteSnapshot(false);
+    } catch (cause) { setSnapshotError(t("snapshot.invalid", { error: String(cause) })); }
+    finally { setSnapshotBusy(false); }
   };
   if (!draft) return <p className="text-muted-foreground">{t("settings.loading")}</p>;
   const update = (patch: Partial<SettingsValue>) => { setDirty(true); setSaved(false); setDraft({ ...draft, ...patch }); };
@@ -131,7 +163,13 @@ export function Settings() {
       <section className="panel space-y-4">
         <h2>{t("settings.proxy.title")}</h2>
         <label className="flex items-center gap-3 text-sm"><input type="checkbox" checked={draft.proxy.enabled} onChange={(e) => update({ proxy: { ...draft.proxy, enabled: e.target.checked } })} />{t("settings.proxy.enable")}</label>
-        <input className="field w-full" aria-label={t("settings.proxy.aria")} placeholder={t("settings.proxy.placeholder")} value={draft.proxy.url} disabled={!draft.proxy.enabled} onChange={(e) => update({ proxy: { ...draft.proxy, url: e.target.value } })} />
+        <div className="flex flex-wrap gap-2">
+          <input className="field min-w-0 flex-1" aria-label={t("settings.proxy.aria")} placeholder={t("settings.proxy.placeholder")} value={draft.proxy.url} disabled={!draft.proxy.enabled} onChange={(e) => update({ proxy: { ...draft.proxy, url: e.target.value } })} />
+          <Button type="button" variant="outline" disabled={proxyTesting} onClick={() => void testProxy()}>{proxyTesting ? <LoaderCircle className="animate-spin" /> : <RefreshCw />}{t("settings.proxy.test")}</Button>
+        </div>
+        {proxyResult && <p role="status" className={`text-xs ${proxyResult.reachable ? "text-emerald-600" : "text-destructive"}`}>
+          {proxyResult.reachable ? t("settings.proxy.ok", { ms: proxyResult.latency_ms ?? 0, code: proxyResult.status_code ?? 200 }) : t("settings.proxy.fail", { error: proxyResult.error ?? "unreachable" })}
+        </p>}
         <p className="hint">{t("settings.proxy.hint")}</p>
       </section>
       <section className="panel space-y-4">
@@ -162,12 +200,20 @@ export function Settings() {
         </div>
         <div className="flex flex-wrap gap-2">
           <Button type="button" variant="outline" disabled={snapshotBusy} onClick={() => void exportSnapshot()}><Download />{t("snapshot.export")}</Button>
+          <Button type="button" variant="outline" disabled={snapshotBusy} onClick={() => setShowPasteSnapshot((prev) => !prev)}>{t("snapshot.paste")}</Button>
           <label className="inline-flex h-9 items-center gap-2 rounded-lg border border-border px-3 text-xs hover:bg-muted">
             <Upload className="size-4" />{t("snapshot.import")}
             <input type="file" accept="application/json,.json" className="hidden" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; void importSnapshot(file); }} />
           </label>
         </div>
       </div>
+      {showPasteSnapshot && <div className="space-y-2 rounded-lg border border-border p-3">
+        <textarea className="field min-h-28 w-full font-mono text-xs" placeholder={t("snapshot.pastePlaceholder")} value={pasteText} onChange={(e) => setPasteText(e.target.value)} />
+        <div className="flex gap-2">
+          <Button type="button" size="sm" disabled={snapshotBusy || !pasteText.trim()} onClick={() => void previewPastedSnapshot()}>{t("snapshot.previewPaste")}</Button>
+          <Button type="button" size="sm" variant="ghost" onClick={() => setShowPasteSnapshot(false)}>{t("common.cancel")}</Button>
+        </div>
+      </div>}
       {snapshotError && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-xs text-destructive">{snapshotError}</p>}
       {snapshotNotice && <p role="status" className="rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-3 text-xs text-emerald-700 dark:text-emerald-400">{snapshotNotice}</p>}
       {snapshotJson && <div className="space-y-3">
@@ -217,9 +263,23 @@ export function Settings() {
           <Button type="button" size="sm" variant="outline" onClick={() => void api.openDataDir("dumps")}>{t("settings.dirs.dumps")}</Button>
         </div>
       </div>
-      {backups && <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3 text-xs">
-        <span className="text-muted-foreground">{t("settings.backups.summary", { count: backups.count, mb: (backups.total_bytes / (1024 * 1024)).toFixed(2) })}</span>
-        <Button type="button" size="sm" variant="outline" disabled={backupBusy || backups.count <= 10} onClick={() => setConfirmPrune(true)}>{t("settings.backups.keepTen")}</Button>
+      {backups && <div className="space-y-3 border-t border-border pt-3 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <span className="text-muted-foreground">{t("settings.backups.summary", { count: backups.count, mb: (backups.total_bytes / (1024 * 1024)).toFixed(2) })}</span>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="button" size="sm" variant="ghost" disabled={!backups.entries.length} onClick={() => setShowBackupsList((prev) => !prev)}>{showBackupsList ? t("processes.collapse") : t("processes.expand")}</Button>
+            <select className="field h-8 py-0 text-xs" aria-label={t("settings.backups.keepLabel")} value={backupKeep} onChange={(e) => setBackupKeep(Number(e.target.value))}>
+              {[5, 10, 20, 50].map((n) => <option key={n} value={n}>{t("settings.backups.keepOption", { count: n })}</option>)}
+            </select>
+            <Button type="button" size="sm" variant="outline" disabled={backupBusy || backups.count <= backupKeep} onClick={() => void openPruneConfirm()}>{t("settings.backups.prune")}</Button>
+          </div>
+        </div>
+        {showBackupsList && backups.entries.length > 0 && <div className="max-h-40 space-y-1 overflow-auto rounded-lg border border-border p-2">
+          {backups.entries.map((entry) => <div key={entry.name} className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
+            <span className="truncate font-mono">{entry.name}</span>
+            <span className="shrink-0">{(entry.size_bytes / 1024).toFixed(1)} KB</span>
+          </div>)}
+        </div>}
       </div>}
       {backupNotice && <p role="status" className="text-xs text-emerald-600">{backupNotice}</p>}
     </section>
@@ -227,7 +287,7 @@ export function Settings() {
     {confirmPrune && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-6">
       <section role="alertdialog" aria-modal="true" className="panel max-w-md space-y-4 shadow-xl">
         <h2>{t("settings.backups.confirmTitle")}</h2>
-        <p className="text-sm leading-6 text-muted-foreground">{t("settings.backups.confirmBody", { count: backups ? Math.max(backups.count - 10, 0) : 0 })}</p>
+        <p className="text-sm leading-6 text-muted-foreground">{t("settings.backups.confirmPreview", { count: prunePreview?.[0] ?? 0, mb: ((prunePreview?.[1] ?? 0) / (1024 * 1024)).toFixed(2) })}</p>
         <div className="flex justify-end gap-2">
           <Button variant="outline" autoFocus onClick={() => setConfirmPrune(false)}>{t("common.cancel")}</Button>
           <Button onClick={() => void pruneBackups()}>{t("common.confirm")}</Button>
@@ -239,7 +299,7 @@ export function Settings() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="flex items-center gap-2"><Sparkles className="size-4 text-primary" />{t("about.title")}</h2>
-          <p className="mt-1 text-sm text-muted-foreground">{t("about.currentVersion", { version: available?.current_version ?? "2.2.0" })}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{t("about.currentVersion", { version: available?.current_version ?? "2.3.0" })}</p>
         </div>
         <Button type="button" variant="outline" disabled={false} onClick={() => void (checking ? cancel() : check())}>
           {checking ? <LoaderCircle className="animate-spin" /> : <RefreshCw />}{checking ? t("about.cancel") : t("about.check")}

@@ -1,4 +1,4 @@
-use crate::{profile_home, CliError};
+use crate::{json_str, profile_home, CliError};
 use jdeck_core::{
     config::ConfigStore,
     doctor::{self, Status},
@@ -8,7 +8,7 @@ use jdeck_core::{
 };
 use std::env;
 
-pub(crate) fn current(config: &jdeck_core::model::Config) -> Result<(), CliError> {
+pub(crate) fn current(config: &jdeck_core::model::Config, json: bool) -> Result<(), CliError> {
     let selected = selection::resolve(
         config,
         &env::current_dir()?,
@@ -27,6 +27,26 @@ pub(crate) fn current(config: &jdeck_core::model::Config) -> Result<(), CliError
         SelectionSource::Project(path) => ("project", Some(path)),
         SelectionSource::Global => ("global", None),
     };
+    if json {
+        let alias = selected
+            .jdk
+            .alias
+            .as_deref()
+            .map(json_str)
+            .unwrap_or_else(|| "null".into());
+        let src_path = source_path
+            .map(|p| json_str(&p.to_string_lossy()))
+            .unwrap_or_else(|| "null".into());
+        println!(
+            "{{\n  \"id\": {},\n  \"version\": {},\n  \"major\": {},\n  \"alias\": {alias},\n  \"source\": {},\n  \"source_path\": {src_path},\n  \"jdk_home\": {}\n}}",
+            json_str(&selected.jdk.id),
+            json_str(&selected.jdk.version),
+            selected.jdk.major_version,
+            json_str(source),
+            json_str(&selected.jdk.path.to_string_lossy()),
+        );
+        return Ok(());
+    }
     println!("id={}", selected.jdk.id);
     println!("version={}", selected.jdk.version);
     println!("major={}", selected.jdk.major_version);
@@ -171,19 +191,70 @@ pub(crate) fn handle_local(arguments: &[String]) -> Result<(), CliError> {
 }
 
 pub(crate) fn handle_projects(arguments: &[String]) -> Result<(), CliError> {
-    let (json, drift) = match arguments {
-        [] => (false, false),
-        [flag] if flag == "--json" => (true, false),
-        [flag] if flag == "--drift" => (false, true),
+    let store = ConfigStore::user_default()?;
+    if let [action, target, value] = arguments {
+        if action == "tag" {
+            let items = projects::list_projects(&store)?;
+            let matched: Vec<_> = items
+                .iter()
+                .filter(|item| {
+                    let path_str = item.binding.path.to_string_lossy();
+                    let name = item
+                        .binding
+                        .path
+                        .file_name()
+                        .and_then(|n| n.to_str())
+                        .unwrap_or("");
+                    path_str == *target || name.eq_ignore_ascii_case(target)
+                })
+                .collect();
+            let selected = match matched.as_slice() {
+                [one] => one.binding.path.clone(),
+                [] => {
+                    return Err(CliError::usage(format!(
+                        "No bound project matches '{target}'."
+                    )));
+                }
+                _ => {
+                    return Err(CliError::usage(format!(
+                        "Multiple bound projects match '{target}'; specify the full path."
+                    )));
+                }
+            };
+            let new_tag = if value == "--clear" {
+                None
+            } else {
+                Some(value.as_str())
+            };
+            projects::bind_project_tag(&store, &selected, new_tag)?;
+            println!("project={}", selected.display());
+            println!("tag={}", new_tag.unwrap_or(""));
+            return Ok(());
+        }
+    }
+    let (json, drift, tag_filter) = match arguments {
+        [] => (false, false, None),
+        [flag] if flag == "--json" => (true, false, None),
+        [flag] if flag == "--drift" => (false, true, None),
+        [flag, tag] if flag == "--tag" => (false, false, Some(tag.as_str())),
+        [flag, tag, fmt] if flag == "--tag" && fmt == "--json" => (true, false, Some(tag.as_str())),
+        [fmt, flag, tag] if fmt == "--json" && flag == "--tag" => (true, false, Some(tag.as_str())),
         _ => {
             return Err(CliError::usage(
-                "Usage: jdeck-cli projects [--json|--drift]",
+                "Usage: jdeck-cli projects [--json|--drift|--tag <tag> [--json]|tag <path|name> <tag|--clear>]",
             ));
         }
     };
-    let store = ConfigStore::user_default()?;
     let config = store.load()?;
-    let items = projects::list_projects(&store)?;
+    let mut items = projects::list_projects(&store)?;
+    if let Some(tag) = tag_filter {
+        items.retain(|item| {
+            item.binding
+                .tag
+                .as_deref()
+                .is_some_and(|existing| existing.eq_ignore_ascii_case(tag))
+        });
+    }
     if json {
         println!("{}", projects::list_projects_to_pretty_json(&items)?);
         return Ok(());
@@ -199,20 +270,18 @@ pub(crate) fn handle_projects(arguments: &[String]) -> Result<(), CliError> {
         return Ok(());
     }
     for project in items {
+        let mut line = format!(
+            "{}\t{}",
+            project.binding.path.display(),
+            project.binding.jdk_id
+        );
         if let Some(maven_id) = &project.binding.maven_id {
-            println!(
-                "{}\t{}\tmaven={}",
-                project.binding.path.display(),
-                project.binding.jdk_id,
-                maven_id
-            );
-        } else {
-            println!(
-                "{}\t{}",
-                project.binding.path.display(),
-                project.binding.jdk_id
-            );
+            line.push_str(&format!("\tmaven={maven_id}"));
         }
+        if let Some(tag) = &project.binding.tag {
+            line.push_str(&format!("\ttag={tag}"));
+        }
+        println!("{line}");
     }
     Ok(())
 }

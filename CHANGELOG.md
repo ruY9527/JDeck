@@ -6,6 +6,27 @@ JDeck 的全部版本演进。格式参考 [Keep a Changelog](https://keepachang
 
 ---
 
+## [2.3.0] - 2027-01-01
+
+> 十二项功能迭代：CLI `current`/`maven current`/`gradle current --json` 与 `projects tag`/`--tag`、快照纳入 `Jdk.alias`/`note` 与粘贴导入、Installed 搜索筛选与汇总、Doctor 状态筛选、备份管家自定义 `keep` 策略与预览、Settings 代理连通性测试、进程雷达线程快照检索与 `dumps/` 直达、命令面板检索与动作补齐、Projects 漂移汇总与快捷命令复制、自动化测试及全量 9 项离线门禁。
+
+### 新增
+
+1. **CLI `current` / `maven current` / `gradle current --json`**（[`main.rs`](crates/jdeck-cli/src/main.rs) / [`jdk.rs`](crates/jdeck-cli/src/jdk.rs) / [`tools.rs`](crates/jdeck-cli/src/tools.rs)）：补齐剩余只读查询命令的 JSON 输出（pure std `json_str` 零新依赖）。
+2. **CLI `projects tag` 与 `projects --tag`**（[`jdk.rs`](crates/jdeck-cli/src/jdk.rs)）：支持 `projects tag <path|name> <tag|--clear>` 与 `projects --tag <tag> [--json]`。
+3. **环境快照纳入 `Jdk.alias` / `note` 与粘贴导入**（[`snapshot.rs`](crates/jdeck-core/src/snapshot.rs) / [`Settings.tsx`](src/pages/Settings.tsx)）：严格脱敏前提下向后兼容旧版快照，Settings 支持粘贴 JSON 预览差异。
+4. **Installed 搜索、厂商筛选与磁盘占用汇总条**（[`Installed.tsx`](src/pages/Installed.tsx)）：顶部显示总数、LTS 数与合计 MB，支持多字段实时过滤。
+5. **Doctor 检查项状态筛选栏**（[`Doctor.tsx`](src/pages/Doctor.tsx)）：点击顶部健康徽章切换 `全部 / 警告与错误 / 已通过`（不影响报告导出）。
+6. **统一备份管家自定义 `keep` 策略、预览与清单展开**（[`system.rs`](src-tauri/src/commands/system.rs) / [`Settings.tsx`](src/pages/Settings.tsx)）：支持 `5 / 10 / 20 / 50` 份、`dry_run` 释放空间预览与备份明细展开。
+7. **Settings 网络代理一键连通性测试**（[`mirror_probe.rs`](crates/jdeck-core/src/mirror_probe.rs) / [`system.rs`](src-tauri/src/commands/system.rs) / [`Settings.tsx`](src/pages/Settings.tsx)）：复用系统 `curl` 按需只读探测 HTTPS 连通性与耗时。
+8. **JVM 进程雷达：线程快照检索与 `dumps/` 目录直达**（[`Processes.tsx`](src/pages/Processes.tsx)）：`DumpView` 增加关键词搜索与 `DEADLOCK` / `BLOCKED` / `WAITING` 快捷过滤，并提供 `dumps/` 直达按钮。
+9. **全局命令面板（`Ctrl/Cmd+K`）补齐**（[`CommandPalette.tsx`](src/components/CommandPalette.tsx)）：JDK 搜索纳入 `note`、项目搜索纳入 `tag`，新增「打开 `dumps/`」与「复制脱敏快照 JSON」动作。
+10. **Projects 漂移汇总与终端命令复制**（[`Projects.tsx`](src/pages/Projects.tsx)）：顶部新增可折叠漂移汇总视图，项目行增加复制 `cd "<path>" && jdeck-cli current` 快捷按钮。
+11. **自动化测试与 i18n 同步**：新增 `current_json_and_projects_tag_work_end_to_end`、`snapshot_jdk_preserves_alias_and_note_and_parses_legacy`，中英词典 100% Key 对齐。
+12. **版本统一与全量 9 项离线门禁**：全仓 6 处版本统一升至 `2.3.0`，详见 [`plan/V2_3_PLAN.md`](plan/V2_3_PLAN.md)。
+
+---
+
 ## [2.2.0] - 2026-12-31
 
 > 十项功能迭代：JDK 别名/备注编辑 UI 与 CLI `jdk alias`/`note`、统一备份管家桌面端卡片、项目分组标签与状态汇总条、进程雷达导出 JSON & `-Xms`/`server.port`、Download 体积排序、Doctor 健康分布条、CLI `status --json`/`backups --json` 与全量 9 项门禁验证。

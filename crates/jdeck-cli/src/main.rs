@@ -11,14 +11,14 @@ Usage:
   jdeck-cli --version
   jdeck-cli --help
   jdeck-cli ls | list [--json]
-  jdeck-cli current
+  jdeck-cli current [--json]
   jdeck-cli use <id|major>
   jdeck-cli local <id|major> [--file]
-  jdeck-cli projects [--json|--drift]
-  jdeck-cli maven ls [--json] | maven current | maven use <id|version> | maven local <id|version|--clear>
+  jdeck-cli projects [--json|--drift|--tag <tag> [--json]|tag <path|name> <tag|--clear>]
+  jdeck-cli maven ls [--json] | maven current [--json] | maven use <id|version> | maven local <id|version|--clear>
   jdeck-cli maven mirror [official|aliyun|tencent|huawei]
   jdeck-cli maven cache scan | clean [--yes]
-  jdeck-cli gradle ls [--json] | gradle current | gradle use <id|version> | gradle local <id|version|--clear>
+  jdeck-cli gradle ls [--json] | gradle current [--json] | gradle use <id|version> | gradle local <id|version|--clear>
   jdeck-cli gradle mirror [official|aliyun|tencent|huawei]
   jdeck-cli gradle cache ls | clean <dir> [--yes]
   jdeck-cli init [--jdk <id|major>] [--maven <id|ver>] [--gradle <id|ver>] [--force]
@@ -34,11 +34,11 @@ Usage:
 
 Commands:
   ls, list [--json]     List JDKs with effective/global markers (or JSON)
-  current               Show the JDK selected for the current directory
+  current [--json]      Show the JDK selected for the current directory
   use <id|major>        Activate an exact ID or the latest matching major
   local <id|major>      Bind the current directory to a JDK
   local ... --file      Also create a managed .java-version file
-  projects [--json]     List project bindings (or --drift to check drift)
+  projects [...]        List, filter (--tag), inspect (--drift) or tag projects
   maven ls [--json]     List installed Maven versions (or JSON)
   maven current         Show the Maven selected for the current directory
   maven use <id|ver>    Activate an installed Maven globally
@@ -124,6 +124,24 @@ impl From<std::io::Error> for CliError {
     }
 }
 
+pub(crate) fn json_str(value: &str) -> String {
+    let mut out = String::with_capacity(value.len() + 2);
+    out.push('"');
+    for ch in value.chars() {
+        match ch {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
+}
+
 pub(crate) fn no_arguments(arguments: &[String], usage: &str) -> Result<(), CliError> {
     if arguments.is_empty() {
         Ok(())
@@ -162,8 +180,15 @@ fn run() -> Result<(), CliError> {
         }
         "ls" | "list" => jdk::handle_ls(&arguments)?,
         "current" => {
-            no_arguments(&arguments, "jdeck-cli current")?;
-            jdk::current(&jdeck_core::config::ConfigStore::user_default()?.load()?)?;
+            let json = match arguments.as_slice() {
+                [] => false,
+                [flag] if flag == "--json" => true,
+                _ => return Err(CliError::usage("Usage: jdeck-cli current [--json]")),
+            };
+            jdk::current(
+                &jdeck_core::config::ConfigStore::user_default()?.load()?,
+                json,
+            )?;
         }
         "use" => jdk::handle_use(&arguments)?,
         "local" => jdk::handle_local(&arguments)?,

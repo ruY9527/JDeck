@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Activity, ChevronDown, ChevronUp, Clipboard, Copy, FileDown, LoaderCircle, RefreshCw, Search, Square, X } from "lucide-react";
+import { Activity, ChevronDown, ChevronUp, Clipboard, Copy, FileDown, FolderOpen, LoaderCircle, RefreshCw, Search, Square, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { t as translateStatic, useI18n } from "@/i18n";
 import { api } from "@/lib/ipc";
@@ -21,6 +21,7 @@ export function Processes() {
   const [expanded, setExpanded] = useState<Set<number>>(new Set());
   const [copied, setCopied] = useState<number | null>(null);
   const [dump, setDump] = useState<DumpView | null>(null);
+  const [dumpQuery, setDumpQuery] = useState("");
   const [confirm, setConfirm] = useState<ConfirmView | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -120,6 +121,7 @@ export function Processes() {
           <input type="checkbox" checked={autoRefresh} onChange={(event) => setAutoRefresh(event.target.checked)} />
           {t("processes.autoRefresh")}
         </label>
+        <Button variant="outline" onClick={() => void api.openDataDir("dumps")}><FolderOpen />{t("settings.dirs.dumps")}</Button>
         <Button variant="outline" disabled={!filtered.length} onClick={() => void copy(JSON.stringify(filtered, null, 2), -999999)}>{copied === -999999 ? <Clipboard /> : <Copy />}{copied === -999999 ? t("processes.copied") : t("processes.copyJson")}</Button>
         <Button variant="outline" disabled={loading} onClick={() => void refresh()}><RefreshCw className={loading ? "animate-spin" : ""} />{t("processes.refresh")}</Button>
       </div>
@@ -193,10 +195,25 @@ export function Processes() {
           <h2>{t("processes.dump.title", { pid: dump.pid })}</h2>
           <Button variant="ghost" size="icon" aria-label={t("common.cancel")} onClick={() => setDump(null)}><X /></Button>
         </div>
-        {dump.loading ? <LoaderCircle className="mx-auto my-10 animate-spin text-primary" /> :
-          <pre className="min-h-40 max-h-[55vh] overflow-auto whitespace-pre-wrap break-all rounded-lg bg-muted p-3 text-[11px] leading-5">{dump.text || t("processes.dump.empty")}</pre>}
+        {dump.loading ? <LoaderCircle className="mx-auto my-10 animate-spin text-primary" /> : (() => {
+          const lines = (dump.text ?? "").split(/\r?\n/);
+          const needle = dumpQuery.trim().toLowerCase();
+          const shown = needle ? lines.filter((line) => line.toLowerCase().includes(needle)) : lines;
+          return <div className="flex min-h-0 flex-1 flex-col gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative min-w-44 flex-1">
+                <Search className="pointer-events-none absolute left-3 top-2.5 size-4 text-muted-foreground" />
+                <input className="field field-search w-full text-xs" aria-label={t("processes.dump.search")} placeholder={t("processes.dump.search")} value={dumpQuery} onChange={(e) => setDumpQuery(e.target.value)} />
+              </div>
+              {["DEADLOCK", "BLOCKED", "WAITING"].map((kw) => <button key={kw} type="button" className={`badge cursor-pointer ${dumpQuery.toUpperCase() === kw ? "bg-primary/15 text-primary" : ""}`} onClick={() => setDumpQuery(dumpQuery.toUpperCase() === kw ? "" : kw)}>{kw}</button>)}
+              {needle && <span className="text-xs text-muted-foreground">{t("processes.dump.matches", { count: shown.length })}</span>}
+            </div>
+            <pre className="min-h-40 max-h-[50vh] overflow-auto whitespace-pre-wrap break-all rounded-lg bg-muted p-3 text-[11px] leading-5">{dump.text ? (shown.length ? shown.join("\n") : t("processes.dump.noMatch")) : t("processes.dump.empty")}</pre>
+          </div>;
+        })()}
         {dump.saved && <p className="hint break-all">{t("processes.dump.saved", { path: dump.saved })}</p>}
         <div className="flex justify-end gap-2">
+          <Button variant="outline" onClick={() => void api.openDataDir("dumps")}><FolderOpen />{t("settings.dirs.dumps")}</Button>
           <Button variant="outline" disabled={!dump.text} onClick={() => void copy(dump.text ?? "", -dump.pid)}><Copy />{t("processes.dump.copy")}</Button>
           <Button disabled={!dump.text} onClick={() => void saveDump()}><FileDown />{t("processes.dump.save")}</Button>
         </div>

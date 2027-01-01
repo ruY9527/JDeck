@@ -506,3 +506,33 @@ fn init_refuses_overwrite_without_force_and_allows_force() {
     let updated = fs::read_to_string(fixture.project.join(".jdeck.json")).unwrap();
     assert!(updated.contains("\"java_version\": \"21\""));
 }
+
+#[test]
+fn current_json_and_projects_tag_work_end_to_end() {
+    let fixture = Fixture::new();
+    let current = fixture.run(&["current", "--json"]);
+    assert_success(&current);
+    let current_text = stdout(&current);
+    assert!(current_text.contains("\"id\": \"jdk17-old\""));
+    assert!(current_text.contains("\"source\": \"global\""));
+    assert!(current_text.contains("\"major\": 17"));
+
+    assert_success(&fixture.run(&["local", "17"]));
+    let name = fixture.project.file_name().unwrap().to_str().unwrap();
+    let tagged = fixture.run(&["projects", "tag", name, "work"]);
+    assert_success(&tagged);
+    assert!(stdout(&tagged).contains("tag=work"));
+
+    let filtered = fixture.run(&["projects", "--tag", "work", "--json"]);
+    assert_success(&filtered);
+    let filtered_text = stdout(&filtered);
+    assert!(filtered_text.contains("\"tag\": \"work\""));
+
+    let other = fixture.run(&["projects", "--tag", "missing"]);
+    assert_success(&other);
+    assert!(stdout(&other).trim().is_empty());
+
+    let cleared = fixture.run(&["projects", "tag", name, "--clear"]);
+    assert_success(&cleared);
+    assert!(stdout(&cleared).contains("tag=\n") || stdout(&cleared).trim_end().ends_with("tag="));
+}

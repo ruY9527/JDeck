@@ -1,8 +1,11 @@
-use crate::{format_mirror_preset, no_arguments, parse_mirror_preset, profile_home, CliError};
+use crate::{format_mirror_preset, json_str, parse_mirror_preset, profile_home, CliError};
 use jdeck_core::{config::ConfigStore, gradle, maven, projects, selection};
 use std::env;
 
-pub(crate) fn maven_current(config: &jdeck_core::model::Config) -> Result<(), CliError> {
+pub(crate) fn maven_current(
+    config: &jdeck_core::model::Config,
+    json: bool,
+) -> Result<(), CliError> {
     let selected = selection::resolve_maven(
         config,
         &env::current_dir()?,
@@ -23,6 +26,16 @@ pub(crate) fn maven_current(config: &jdeck_core::model::Config) -> Result<(), Cl
             "global"
         }
     };
+    if json {
+        println!(
+            "{{\n  \"id\": {},\n  \"version\": {},\n  \"source\": {},\n  \"maven_home\": {}\n}}",
+            json_str(&selected.id),
+            json_str(&selected.version),
+            json_str(source),
+            json_str(&selected.path.to_string_lossy()),
+        );
+        return Ok(());
+    }
     println!("id={}", selected.id);
     println!("version={}", selected.version);
     println!("source={source}");
@@ -30,7 +43,10 @@ pub(crate) fn maven_current(config: &jdeck_core::model::Config) -> Result<(), Cl
     Ok(())
 }
 
-pub(crate) fn gradle_current(config: &jdeck_core::model::Config) -> Result<(), CliError> {
+pub(crate) fn gradle_current(
+    config: &jdeck_core::model::Config,
+    json: bool,
+) -> Result<(), CliError> {
     let selected = selection::resolve_gradle(
         config,
         &env::current_dir()?,
@@ -51,6 +67,16 @@ pub(crate) fn gradle_current(config: &jdeck_core::model::Config) -> Result<(), C
             "global"
         }
     };
+    if json {
+        println!(
+            "{{\n  \"id\": {},\n  \"version\": {},\n  \"source\": {},\n  \"gradle_home\": {}\n}}",
+            json_str(&selected.id),
+            json_str(&selected.version),
+            json_str(source),
+            json_str(&selected.path.to_string_lossy()),
+        );
+        return Ok(());
+    }
     println!("id={}", selected.id);
     println!("version={}", selected.version);
     println!("source={source}");
@@ -105,8 +131,14 @@ pub(crate) fn handle_maven(arguments: &[String]) -> Result<(), CliError> {
             }
         }
         "current" => {
-            no_arguments(rest, "jdeck-cli maven current")?;
-            maven_current(&store.load()?)?;
+            let json = match rest {
+                [] => false,
+                [flag] if flag == "--json" => true,
+                _ => {
+                    return Err(CliError::usage("Usage: jdeck-cli maven current [--json]"));
+                }
+            };
+            maven_current(&store.load()?, json)?;
         }
         "use" => {
             if rest.len() != 1 {
@@ -249,8 +281,14 @@ pub(crate) fn handle_gradle(arguments: &[String]) -> Result<(), CliError> {
             }
         }
         "current" => {
-            no_arguments(rest, "jdeck-cli gradle current")?;
-            gradle_current(&store.load()?)?;
+            let json = match rest {
+                [] => false,
+                [flag] if flag == "--json" => true,
+                _ => {
+                    return Err(CliError::usage("Usage: jdeck-cli gradle current [--json]"));
+                }
+            };
+            gradle_current(&store.load()?, json)?;
         }
         "use" => {
             if rest.len() != 1 {

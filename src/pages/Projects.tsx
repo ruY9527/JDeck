@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Download, FolderOpen, FolderPlus, Link2, RefreshCw, Search, Unlink, WandSparkles } from "lucide-react";
+import { Check, Download, FolderOpen, FolderPlus, Link2, RefreshCw, Search, TerminalSquare, Unlink, WandSparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useI18n, type MessageKey } from "@/i18n";
 import { api } from "@/lib/ipc";
@@ -41,6 +41,8 @@ export function Projects() {
   const [tagFilter, setTagFilter] = useState<string>("all");
   const [editingTagPath, setEditingTagPath] = useState<string | null>(null);
   const [tagDraft, setTagDraft] = useState("");
+  const [copiedPath, setCopiedPath] = useState<string | null>(null);
+  const [showDrift, setShowDrift] = useState(false);
   const disabled = busy || pending !== null;
 
   const refresh = useCallback(async () => {
@@ -126,6 +128,21 @@ export function Projects() {
   const matchedCount = items.filter((item) => item.recommendation_status === "matched").length;
   const mismatchCount = items.filter((item) => item.recommendation_status === "mismatch").length;
   const missingJdkCount = items.filter((item) => item.recommendation_status === "missing_jdk").length;
+  const driftItems = items.filter((item) => {
+    if (!item.directory_exists || item.recommendation_status === "mismatch" || item.recommendation_status === "missing_jdk") return true;
+    const dm = item.inspection?.declared_maven;
+    const dg = item.inspection?.declared_gradle;
+    if (dm && item.binding.maven_id && config?.mavens.find((m) => m.id === item.binding.maven_id)?.version !== dm) return true;
+    if (dg && item.binding.gradle_id && config?.gradles.find((g) => g.id === item.binding.gradle_id)?.version !== dg) return true;
+    return false;
+  });
+  async function copyCliCommand(path: string) {
+    try {
+      await navigator.clipboard.writeText(`cd "${path}" && jdeck-cli current`);
+      setCopiedPath(path);
+      window.setTimeout(() => setCopiedPath(null), 1500);
+    } catch (reason) { setError(String(reason)); }
+  }
   const filteredItems = items.filter((item) => {
     if (statusFilter !== "all" && item.recommendation_status !== statusFilter) return false;
     if (tagFilter !== "all" && item.binding.tag !== tagFilter) return false;
@@ -179,8 +196,19 @@ export function Projects() {
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {(["all", "matched", "mismatch", "missing_jdk"] as const).map((key) => <button key={key} type="button" className={`badge cursor-pointer ${statusFilter === key ? "bg-primary/15 text-primary" : ""}`} onClick={() => setStatusFilter(key)}>{t(key === "all" ? "processes.filterAll" : key === "matched" ? "projects.status.matched" : key === "mismatch" ? "projects.status.mismatch" : "projects.status.missingJdk")}</button>)}
-        <span className="ml-auto text-xs text-muted-foreground">{t("projects.summary", { matched: matchedCount, mismatch: mismatchCount, missing: missingJdkCount })}</span>
+        <span className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">
+          {t("projects.summary", { matched: matchedCount, mismatch: mismatchCount, missing: missingJdkCount })}
+          <button type="button" className={`badge cursor-pointer ${driftItems.length ? "text-amber-600" : "text-emerald-600"}`} onClick={() => setShowDrift((prev) => !prev)}>
+            {driftItems.length ? t("projects.drift.count", { count: driftItems.length }) : t("projects.drift.clean")}
+          </button>
+        </span>
       </div>
+      {showDrift && driftItems.length > 0 && <div className="space-y-1 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-xs">
+        {driftItems.map((item) => <div key={item.binding.path} className="flex flex-wrap items-center justify-between gap-2">
+          <span className="font-mono break-all">{item.binding.path}</span>
+          <span className="badge text-amber-600">{t(statusKey(item))}</span>
+        </div>)}
+      </div>}
       {tags.length > 0 && <div className="flex flex-wrap items-center gap-2">
         <button type="button" className={`badge cursor-pointer ${tagFilter === "all" ? "bg-primary/15 text-primary" : ""}`} onClick={() => setTagFilter("all")}>{t("projects.tag.all")}</button>
         {tags.map((tag) => <button key={tag} type="button" className={`badge cursor-pointer ${tagFilter === tag ? "bg-primary/15 text-primary" : ""}`} onClick={() => setTagFilter(tag)}>#{tag}</button>)}
@@ -222,7 +250,10 @@ export function Projects() {
             <p className="mt-2 break-all text-xs text-muted-foreground">{item.binding.path}</p>
             <p className="mt-2 text-xs text-muted-foreground">{recommended !== null ? t("projects.card.recommended", { major: recommended, source: item.inspection?.recommendation_source ?? t("common.unknown") }) : t("projects.card.noBuildVersion")}{versionFile}</p>
           </div>
-          <Button variant="ghost" size="icon" aria-label={t("projects.card.openAria", { path: item.binding.path })} disabled={!item.directory_exists} onClick={() => void openDirectory(item.binding.path)}><FolderOpen /></Button>
+          <div className="flex shrink-0 gap-1">
+            <Button variant="ghost" size="icon" aria-label={t("projects.card.copyCmd")} onClick={() => void copyCliCommand(item.binding.path)}>{copiedPath === item.binding.path ? <Check /> : <TerminalSquare />}</Button>
+            <Button variant="ghost" size="icon" aria-label={t("projects.card.openAria", { path: item.binding.path })} disabled={!item.directory_exists} onClick={() => void openDirectory(item.binding.path)}><FolderOpen /></Button>
+          </div>
         </div>
         {recommended !== null && !recommendedJdk && <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-muted/40 p-3 text-xs">
           <span>{t("projects.card.missingRecommended", { major: recommended })}</span>
