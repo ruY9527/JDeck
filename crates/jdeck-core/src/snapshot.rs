@@ -38,6 +38,10 @@ pub struct SnapshotJdk {
 pub struct SnapshotMaven {
     pub version: String,
     pub is_active: bool,
+    #[serde(default)]
+    pub alias: Option<String>,
+    #[serde(default)]
+    pub note: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -45,6 +49,10 @@ pub struct SnapshotMaven {
 pub struct SnapshotGradle {
     pub version: String,
     pub is_active: bool,
+    #[serde(default)]
+    pub alias: Option<String>,
+    #[serde(default)]
+    pub note: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -135,6 +143,8 @@ pub struct ApplyOptions {
     pub apply_preferences: bool,
     #[serde(default, alias = "activateMatching")]
     pub activate_matching: bool,
+    #[serde(default, alias = "applyMetadata")]
+    pub apply_metadata: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -263,6 +273,8 @@ pub fn export_snapshot(store: &ConfigStore, profile: &Path) -> Result<Snapshot> 
             .map(|maven| SnapshotMaven {
                 version: maven.version.clone(),
                 is_active: config.active_maven_id.as_deref() == Some(maven.id.as_str()),
+                alias: maven.alias.clone(),
+                note: maven.note.clone(),
             })
             .collect(),
         gradles: config
@@ -271,6 +283,8 @@ pub fn export_snapshot(store: &ConfigStore, profile: &Path) -> Result<Snapshot> 
             .map(|gradle| SnapshotGradle {
                 version: gradle.version.clone(),
                 is_active: config.active_gradle_id.as_deref() == Some(gradle.id.as_str()),
+                alias: gradle.alias.clone(),
+                note: gradle.note.clone(),
             })
             .collect(),
         mirrors: SnapshotMirrors {
@@ -616,6 +630,66 @@ pub fn apply_snapshot(
         skipped.push("mirrors".into());
     }
 
+    if options.apply_metadata {
+        let config = store.load()?;
+        for expected in &snapshot.jdks {
+            if expected.alias.is_none() && expected.note.is_none() {
+                continue;
+            }
+            if let Some(id) = matching_jdk(&config, expected) {
+                match management::update_jdk_meta(
+                    store,
+                    &id,
+                    expected.alias.clone(),
+                    expected.note.clone(),
+                ) {
+                    Ok(_) => applied.push(format!("jdk_meta:{}", expected.major_version)),
+                    Err(_) => skipped.push(format!("jdk_meta:{}", expected.major_version)),
+                }
+            }
+        }
+        for expected in &snapshot.mavens {
+            if expected.alias.is_none() && expected.note.is_none() {
+                continue;
+            }
+            if let Some(found) = config
+                .mavens
+                .iter()
+                .find(|maven| maven.version == expected.version)
+            {
+                match maven::update_maven_meta(
+                    store,
+                    &found.id,
+                    expected.alias.as_deref(),
+                    expected.note.as_deref(),
+                ) {
+                    Ok(_) => applied.push(format!("maven_meta:{}", expected.version)),
+                    Err(_) => skipped.push(format!("maven_meta:{}", expected.version)),
+                }
+            }
+        }
+        for expected in &snapshot.gradles {
+            if expected.alias.is_none() && expected.note.is_none() {
+                continue;
+            }
+            if let Some(found) = config
+                .gradles
+                .iter()
+                .find(|gradle| gradle.version == expected.version)
+            {
+                match gradle::update_gradle_meta(
+                    store,
+                    &found.id,
+                    expected.alias.as_deref(),
+                    expected.note.as_deref(),
+                ) {
+                    Ok(_) => applied.push(format!("gradle_meta:{}", expected.version)),
+                    Err(_) => skipped.push(format!("gradle_meta:{}", expected.version)),
+                }
+            }
+        }
+    }
+
     Ok(ApplyResult {
         applied,
         skipped,
@@ -727,6 +801,8 @@ mod tests {
         snapshot.mavens.push(SnapshotMaven {
             version: "3.9.9".into(),
             is_active: true,
+            alias: None,
+            note: None,
         });
         snapshot.jdks.push(SnapshotJdk {
             major_version: 8,
@@ -766,6 +842,7 @@ mod tests {
                 apply_mirrors: false,
                 apply_preferences: true,
                 activate_matching: true,
+                apply_metadata: false,
             },
         )
         .unwrap();
@@ -835,6 +912,8 @@ mod tests {
         with_missing.gradles.push(SnapshotGradle {
             version: "9.0.0".into(),
             is_active: false,
+            alias: None,
+            note: None,
         });
         let preview = preview_snapshot(&store, &profile, &with_missing).unwrap();
         assert_eq!(preview.missing_gradles.len(), 1);

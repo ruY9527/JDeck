@@ -20,7 +20,8 @@ export function Settings() {
   const [snapshotError, setSnapshotError] = useState<string | null>(null);
   const [snapshotNotice, setSnapshotNotice] = useState<string | null>(null);
   const [snapshotBusy, setSnapshotBusy] = useState(false);
-  const [snapshotOptions, setSnapshotOptions] = useState({ applyMirrors: true, applyPreferences: true, activateMatching: true });
+  const [snapshotOptions, setSnapshotOptions] = useState({ applyMirrors: true, applyPreferences: true, activateMatching: true, applyMetadata: true });
+  const [backupKindFilter, setBackupKindFilter] = useState<"all" | "env" | "maven" | "gradle">("all");
   const [backups, setBackups] = useState<BackupSummary | null>(null);
   const [backupBusy, setBackupBusy] = useState(false);
   const [confirmPrune, setConfirmPrune] = useState(false);
@@ -245,6 +246,7 @@ export function Settings() {
             <label className="flex items-center gap-2"><input type="checkbox" checked={snapshotOptions.applyMirrors} onChange={(e) => setSnapshotOptions({ ...snapshotOptions, applyMirrors: e.target.checked })} />{t("snapshot.applyMirrors")}</label>
             <label className="flex items-center gap-2"><input type="checkbox" checked={snapshotOptions.applyPreferences} onChange={(e) => setSnapshotOptions({ ...snapshotOptions, applyPreferences: e.target.checked })} />{t("snapshot.applyPreferences")}</label>
             <label className="flex items-center gap-2"><input type="checkbox" checked={snapshotOptions.activateMatching} onChange={(e) => setSnapshotOptions({ ...snapshotOptions, activateMatching: e.target.checked })} />{t("snapshot.activateMatching")}</label>
+            <label className="flex items-center gap-2"><input type="checkbox" checked={snapshotOptions.applyMetadata} onChange={(e) => setSnapshotOptions({ ...snapshotOptions, applyMetadata: e.target.checked })} />{t("snapshot.applyMetadata")}</label>
           </div>
           <Button type="button" disabled={snapshotBusy} onClick={() => void applySnapshot()}>{t("snapshot.apply")}</Button>
         </> : <p className="hint">{t("snapshot.noPreview")}</p>}
@@ -274,11 +276,16 @@ export function Settings() {
             <Button type="button" size="sm" variant="outline" disabled={backupBusy || backups.count <= backupKeep} onClick={() => void openPruneConfirm()}>{t("settings.backups.prune")}</Button>
           </div>
         </div>
-        {showBackupsList && backups.entries.length > 0 && <div className="max-h-40 space-y-1 overflow-auto rounded-lg border border-border p-2">
-          {backups.entries.map((entry) => <div key={entry.name} className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
-            <span className="truncate font-mono">{entry.name}</span>
-            <span className="shrink-0">{(entry.size_bytes / 1024).toFixed(1)} KB</span>
-          </div>)}
+        {showBackupsList && backups.entries.length > 0 && <div className="space-y-2 rounded-lg border border-border p-2">
+          <div className="flex flex-wrap gap-1">
+            {(["all", "env", "maven", "gradle"] as const).map((kind) => <button key={kind} type="button" className={`badge cursor-pointer ${backupKindFilter === kind ? "bg-primary/15 text-primary" : ""}`} onClick={() => setBackupKindFilter(kind)}>{kind === "all" ? t("processes.filterAll") : kind}</button>)}
+          </div>
+          <div className="max-h-40 space-y-1 overflow-auto">
+            {backups.entries.filter((entry) => backupKindFilter === "all" || (entry.kind ?? "other") === backupKindFilter).map((entry) => <div key={entry.name} className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
+              <span className="truncate font-mono">{entry.name}</span>
+              <span className="shrink-0">{entry.kind ? `${entry.kind} · ` : ""}{(entry.size_bytes / 1024).toFixed(1)} KB</span>
+            </div>)}
+          </div>
         </div>}
       </div>}
       {backupNotice && <p role="status" className="text-xs text-emerald-600">{backupNotice}</p>}
@@ -328,7 +335,7 @@ export function Settings() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="flex items-center gap-2"><Sparkles className="size-4 text-primary" />{t("about.title")}</h2>
-          <p className="mt-1 text-sm text-muted-foreground">{t("about.currentVersion", { version: available?.current_version ?? "2.4.0" })}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{t("about.currentVersion", { version: available?.current_version ?? "2.5.0" })}</p>
         </div>
         <Button type="button" variant="outline" disabled={false} onClick={() => void (checking ? cancel() : check())}>
           {checking ? <LoaderCircle className="animate-spin" /> : <RefreshCw />}{checking ? t("about.cancel") : t("about.check")}

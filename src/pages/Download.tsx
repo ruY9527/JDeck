@@ -39,7 +39,7 @@ function Job({ job }: { job: DownloadProgress }) {
 export function Download() {
   const { jobs, startDownload, config, downloadMajor, consumeDownloadMajor } = useDeck();
   const { t } = useI18n();
-  const [version, setVersion] = useState("LTS"); const [distribution,setDistribution] = useState(""); const [search,setSearch] = useState(""); const [sortOrder, setSortOrder] = useState<"default" | "size_asc" | "size_desc">("default"); const [freeOnly, setFreeOnly] = useState(false);
+  const [version, setVersion] = useState("LTS"); const [distribution,setDistribution] = useState(""); const [search,setSearch] = useState(""); const [sortOrder, setSortOrder] = useState<"default" | "size_asc" | "size_desc">("default"); const [freeOnly, setFreeOnly] = useState(false); const [hideInstalled, setHideInstalled] = useState(false); const [archiveFilter, setArchiveFilter] = useState<"" | "zip" | "tar.gz">("");
   const [packages,setPackages] = useState<Package[]>([]); const [loading,setLoading] = useState(false); const [error,setError] = useState<string | null>(null); const [refresh,setRefresh] = useState(0);
   const generation = useRef(0);
   useEffect(() => {
@@ -63,7 +63,12 @@ export function Download() {
     return () => { disposed = true; window.clearTimeout(timer); };
   },[version,distribution,refresh,config?.proxy.enabled,config?.proxy.url]);
   const filtered = packages
-    .filter((item) => (!freeOnly || item.free_use_in_production) && `${item.distribution} ${item.java_version} ${item.filename}`.toLowerCase().includes(search.toLowerCase()))
+    .filter((item) => {
+      if (freeOnly && !item.free_use_in_production) return false;
+      if (archiveFilter && item.archive_type !== archiveFilter) return false;
+      if (hideInstalled && config?.jdks.some((jdk) => jdk.source === "managed" && jdk.path.split(/[\\/]/).includes(`jdeck-${item.id}`))) return false;
+      return `${item.distribution} ${item.java_version} ${item.filename}`.toLowerCase().includes(search.toLowerCase());
+    })
     .sort((a, b) => sortOrder === "size_asc" ? (a.size || Number.MAX_SAFE_INTEGER) - (b.size || Number.MAX_SAFE_INTEGER) : sortOrder === "size_desc" ? (b.size || 0) - (a.size || 0) : 0);
   const allJobs = Object.values(jobs); const activeCount = allJobs.filter(isActiveJob).length;
   const versionFilters = ["All", "LTS", "25", "21", "17", "11", "8"];
@@ -83,6 +88,12 @@ export function Download() {
         </select>
         <label className="relative min-w-0 flex-1"><Search className="absolute left-3 top-3 size-4 text-muted-foreground" /><input aria-label={t("download.search.aria")} className="field field-search w-full" placeholder={t("download.search.placeholder")} value={search} onChange={(e) => setSearch(e.target.value)} /></label>
         <button type="button" className={`badge cursor-pointer ${freeOnly ? "bg-primary/15 text-primary" : ""}`} onClick={() => setFreeOnly((prev) => !prev)}>{t("download.filter.freeOnly")}</button>
+        <button type="button" className={`badge cursor-pointer ${hideInstalled ? "bg-primary/15 text-primary" : ""}`} onClick={() => setHideInstalled((prev) => !prev)}>{t("download.filter.hideInstalled")}</button>
+        <select className="field text-xs" aria-label={t("download.filter.archive")} value={archiveFilter} onChange={(e) => setArchiveFilter(e.target.value as typeof archiveFilter)}>
+          <option value="">{t("download.filter.archiveAll")}</option>
+          <option value="zip">zip</option>
+          <option value="tar.gz">tar.gz</option>
+        </select>
         <button type="button" className={`badge cursor-pointer ${sortOrder !== "default" ? "bg-primary/15 text-primary" : ""}`} onClick={() => setSortOrder((prev) => prev === "default" ? "size_asc" : prev === "size_asc" ? "size_desc" : "default")}>{sortOrder === "size_asc" ? t("download.sort.smallest") : sortOrder === "size_desc" ? t("download.sort.largest") : t("download.sort.default")}</button>
       </div>
       {activeCount > 0 && <p className="hint">{t("download.activeSlots", { count: activeCount })}</p>}
@@ -99,7 +110,7 @@ export function Download() {
             <p className="mt-1 text-xs text-muted-foreground">{t("download.meta", { arch: item.architecture, archive: item.archive_type, size: item.size ? bytes(item.size) : t("download.sizeFromResponse") })}</p>
             <p className="mt-2 truncate text-[11px] text-muted-foreground" title={item.filename}>{item.filename}</p>
           </div>
-          <Button variant={installed ? "outline" : "default"} disabled={!!active || activeCount >= 2 || !!installed} onClick={() => void startDownload(item.id)}><DownloadIcon />{installed ? t("download.action.installed") : active ? t("download.action.downloading") : t("download.action.download")}</Button>
+          <Button variant={installed ? "outline" : "default"} disabled={!!active || activeCount >= 2 || !!installed} onClick={() => void startDownload(item.id)}><DownloadIcon />{installed ? t("download.action.installed") : active ? t("download.action.downloading") : job?.stage === "failed" ? t("common.retry") : t("download.action.download")}</Button>
         </div>
         {job && <Job job={job} />}
       </article>;

@@ -45,6 +45,11 @@ export function Projects() {
   const [showDrift, setShowDrift] = useState(false);
   const [confirmBatchAlign, setConfirmBatchAlign] = useState(false);
   const [batchNotice, setBatchNotice] = useState<string | null>(null);
+  const [sortBy, setSortBy] = useState<"default" | "name" | "status" | "major" | "tag">("default");
+  const [batchTag, setBatchTag] = useState("");
+  const [showBatchTag, setShowBatchTag] = useState(false);
+  const [unbinding, setUnbinding] = useState<ProjectListItem | null>(null);
+  const [exportPreview, setExportPreview] = useState<{ item: ProjectListItem; json: string } | null>(null);
   const disabled = busy || pending !== null;
 
   const refresh = useCallback(async () => {
@@ -113,15 +118,44 @@ export function Projects() {
     try { await api.openProjectDirectory(path); }
     catch (reason) { setError(String(reason)); }
   }
-  async function exportJdeckJson(item: ProjectListItem) {
+  function openExportPreview(item: ProjectListItem) {
+    const javaVersion = item.bound_jdk ? String(item.bound_jdk.major_version) : null;
+    const mavenVersion = item.binding.maven_id ? (config?.mavens.find((m) => m.id === item.binding.maven_id)?.version ?? null) : null;
+    const gradleVersion = item.binding.gradle_id ? (config?.gradles.find((g) => g.id === item.binding.gradle_id)?.version ?? null) : null;
+    const payload: Record<string, string> = {};
+    if (javaVersion) payload.java_version = javaVersion;
+    if (mavenVersion) payload.maven_version = mavenVersion;
+    if (gradleVersion) payload.gradle_version = gradleVersion;
+    setExportPreview({ item, json: JSON.stringify(payload, null, 2) });
+  }
+  async function exportJdeckJson(item: ProjectListItem, force = false) {
     if (disabled) return;
+    setExportPreview(null);
     setPending(item.binding.path); setError(null);
     const javaVersion = item.bound_jdk ? String(item.bound_jdk.major_version) : null;
     const mavenVersion = item.binding.maven_id ? (config?.mavens.find((m) => m.id === item.binding.maven_id)?.version ?? null) : null;
     const gradleVersion = item.binding.gradle_id ? (config?.gradles.find((g) => g.id === item.binding.gradle_id)?.version ?? null) : null;
     try {
-      await api.writeProjectJdeckJson(item.binding.path, javaVersion, mavenVersion, gradleVersion, false);
+      await api.writeProjectJdeckJson(item.binding.path, javaVersion, mavenVersion, gradleVersion, force);
       await refresh();
+    } catch (reason) { setError(String(reason)); }
+    finally { setPending(null); }
+  }
+  async function applyBatchTag(tag: string) {
+    if (disabled || !filteredItems.length) return;
+    setPending("batch-tag"); setError(null); setBatchNotice(null);
+    try {
+      let latest = config;
+      for (const item of filteredItems) {
+        if (item.directory_exists) {
+          latest = await api.bindProjectTag(item.binding.path, tag.trim() || null);
+        }
+      }
+      if (latest) acceptConfig(latest);
+      await refresh();
+      setShowBatchTag(false);
+      setBatchTag("");
+      setBatchNotice(t("projects.batchTag.done", { count: filteredItems.length }));
     } catch (reason) { setError(String(reason)); }
     finally { setPending(null); }
   }
@@ -175,6 +209,19 @@ export function Projects() {
     if (!needle) return true;
     const name = item.inspection?.name ?? item.binding.path.split(/[\\/]/).at(-1) ?? item.binding.path;
     return name.toLowerCase().includes(needle) || item.binding.path.toLowerCase().includes(needle) || (item.binding.tag ?? "").toLowerCase().includes(needle);
+  }).sort((a, b) => {
+    if (sortBy === "name") {
+      const na = a.inspection?.name ?? a.binding.path;
+      const nb = b.inspection?.name ?? b.binding.path;
+      return na.localeCompare(nb);
+    }
+    if (sortBy === "status") {
+      const rank = (item: ProjectListItem) => !item.directory_exists ? 0 : item.recommendation_status === "missing_jdk" ? 1 : item.recommendation_status === "mismatch" ? 2 : item.recommendation_status === "matched" ? 3 : 4;
+      return rank(a) - rank(b);
+    }
+    if (sortBy === "major") return (b.inspection?.recommended_major ?? 0) - (a.inspection?.recommended_major ?? 0);
+    if (sortBy === "tag") return (a.binding.tag ?? "zzz").localeCompare(b.binding.tag ?? "zzz");
+    return 0;
   });
   const draftRecommended = matchingJdk(config, draft?.recommended_major ?? null);
   return <div>
@@ -232,10 +279,25 @@ export function Projects() {
       <label className="flex items-center gap-2 text-xs text-muted-foreground"><input type="checkbox" checked={removeVersionFile} onChange={(event) => setRemoveVersionFile(event.target.checked)} />{t("projects.list.clearVersionFile")}</label>
     </div>
     {items.length > 0 && <div className="panel mb-3 space-y-3">
-      <div className="relative">
-        <Search className="pointer-events-none absolute left-3 top-2.5 size-4 text-muted-foreground" />
-        <input className="field field-search w-full" aria-label={t("projects.search.aria")} placeholder={t("projects.search.placeholder")} value={query} onChange={(event) => setQuery(event.target.value)} />
+      <div className="flex flex-wrap gap-2">
+        <div className="relative min-w-44 flex-1">
+          <Search className="pointer-events-none absolute left-3 top-2.5 size-4 text-muted-foreground" />
+          <input className="field field-search w-full" aria-label={t("projects.search.aria")} placeholder={t("projects.search.placeholder")} value={query} onChange={(event) => setQuery(event.target.value)} />
+        </div>
+        <select className="field text-xs" aria-label={t("sort.label")} value={sortBy} onChange={(e) => setSortBy(e.target.value as typeof sortBy)}>
+          <option value="default">{t("sort.default")}</option>
+          <option value="name">{t("sort.name")}</option>
+          <option value="status">{t("sort.status")}</option>
+          <option value="major">{t("sort.major")}</option>
+          <option value="tag">{t("sort.tag")}</option>
+        </select>
+        <Button type="button" size="sm" variant="outline" disabled={disabled || !filteredItems.length} onClick={() => setShowBatchTag((prev) => !prev)}>{t("projects.batchTag.button")}</Button>
       </div>
+      {showBatchTag && <form className="flex flex-wrap items-center gap-2 rounded-lg border border-border p-2" onSubmit={(e) => { e.preventDefault(); void applyBatchTag(batchTag); }}>
+        <input className="field min-w-40 flex-1 text-xs" placeholder={t("projects.tag.placeholder")} value={batchTag} onChange={(e) => setBatchTag(e.target.value)} disabled={disabled} />
+        <Button type="submit" size="sm" disabled={disabled}>{t("projects.batchTag.apply", { count: filteredItems.length })}</Button>
+        <Button type="button" size="sm" variant="ghost" onClick={() => setShowBatchTag(false)}>{t("common.cancel")}</Button>
+      </form>}
       <div className="flex flex-wrap items-center gap-2">
         {(["all", "matched", "mismatch", "missing_jdk"] as const).map((key) => <button key={key} type="button" className={`badge cursor-pointer ${statusFilter === key ? "bg-primary/15 text-primary" : ""}`} onClick={() => setStatusFilter(key)}>{t(key === "all" ? "processes.filterAll" : key === "matched" ? "projects.status.matched" : key === "mismatch" ? "projects.status.mismatch" : "projects.status.missingJdk")}</button>)}
         <span className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">
@@ -342,10 +404,31 @@ export function Projects() {
             {config?.gradles.map((gradle) => <option key={gradle.id} value={gradle.id}>Gradle {gradle.version}</option>)}
           </select>}
           <Button variant="outline" disabled={disabled || !recommendedJdk || item.bound_jdk?.major_version === recommended} onClick={() => recommendedJdk && void bind(item.binding.path, recommendedJdk.id)}><WandSparkles />{t("projects.card.align")}</Button>
-          <Button variant="outline" disabled={disabled || !item.directory_exists || !item.bound_jdk} onClick={() => void exportJdeckJson(item)}>{t("projects.card.exportJdeck")}</Button>
-          <Button variant="outline" disabled={disabled} onClick={() => void unbind(item.binding.path)}><Unlink />{pending === item.binding.path ? t("projects.card.working") : t("projects.card.unbind")}</Button>
+          <Button variant="outline" disabled={disabled || !item.directory_exists || !item.bound_jdk} onClick={() => openExportPreview(item)}>{t("projects.card.exportJdeck")}</Button>
+          <Button variant="outline" disabled={disabled} onClick={() => setUnbinding(item)}><Unlink />{pending === item.binding.path ? t("projects.card.working") : t("projects.card.unbind")}</Button>
         </div>
       </article>;
     })}</div>
+    {unbinding && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-6">
+      <section role="alertdialog" aria-modal="true" className="panel max-w-md space-y-4 shadow-xl">
+        <h2>{t("projects.unbind.title")}</h2>
+        <p className="break-all text-sm text-muted-foreground">{t("projects.unbind.body", { path: unbinding.binding.path })}</p>
+        <div className="flex justify-end gap-2">
+          <Button variant="outline" autoFocus onClick={() => setUnbinding(null)}>{t("common.cancel")}</Button>
+          <Button onClick={() => { const path = unbinding.binding.path; setUnbinding(null); void unbind(path); }}>{t("common.confirm")}</Button>
+        </div>
+      </section>
+    </div>}
+    {exportPreview && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-6">
+      <section role="dialog" aria-modal="true" className="panel max-w-md space-y-4 shadow-xl">
+        <h2>{t("projects.exportPreview.title")}</h2>
+        <pre className="rounded-lg bg-muted p-3 text-xs">{exportPreview.json}</pre>
+        <div className="flex justify-end gap-2">
+          <Button variant="outline" onClick={() => setExportPreview(null)}>{t("common.cancel")}</Button>
+          <Button variant="outline" onClick={() => void exportJdeckJson(exportPreview.item, false)}>{t("projects.exportPreview.write")}</Button>
+          <Button onClick={() => void exportJdeckJson(exportPreview.item, true)}>{t("projects.exportPreview.overwrite")}</Button>
+        </div>
+      </section>
+    </div>}
   </div>;
 }

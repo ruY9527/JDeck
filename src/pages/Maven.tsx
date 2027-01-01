@@ -263,6 +263,7 @@ export function MavenPanel() {
               <p className="flex flex-wrap items-center gap-2 text-sm font-medium text-foreground">{install.name}
                 {install.alias && <span className="badge bg-primary/15 text-primary">{install.alias}</span>}
                 {active?.id === install.id && <span className="badge text-primary">{t("mavenVersions.inUse")}</span>}
+                {(() => { const refs = (config?.projects ?? []).filter((p) => p.maven_id === install.id); return refs.length > 0 ? <span className="badge" title={refs.map((p) => p.path).join("\n")}>{t("refs.projects", { count: refs.length })}</span> : null; })()}
                 <span className="badge">{t(`mavenVersions.source.${install.source}` as MessageKey)}</span>
               </p>
               <p className="mt-1 break-all text-xs text-muted-foreground">{install.path} · {formatSize(install.size_bytes, t("common.unknown"))}{install.note ? ` · ${install.note}` : ""}</p>

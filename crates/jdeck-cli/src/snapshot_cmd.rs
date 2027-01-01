@@ -393,12 +393,14 @@ pub(crate) fn handle_snapshot(arguments: &[String]) -> Result<(), CliError> {
                 apply_mirrors: false,
                 apply_preferences: false,
                 activate_matching: false,
+                apply_metadata: false,
             };
             for flag in flags {
                 match flag.as_str() {
                     "--mirrors" => options.apply_mirrors = true,
                     "--preferences" => options.apply_preferences = true,
                     "--activate" => options.activate_matching = true,
+                    "--metadata" => options.apply_metadata = true,
                     other => {
                         return Err(CliError::usage(format!(
                             "Unknown snapshot apply flag '{other}'"

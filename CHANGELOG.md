@@ -6,6 +6,31 @@ JDeck 的全部版本演进。格式参考 [Keep a Changelog](https://keepachang
 
 ---
 
+## [2.5.0] - 2027-01-01
+
+> 十六项闭环功能迭代（`M75` → `M79`）：5 条完整闭环，覆盖工具链元数据跨机迁移、`alias`/`note` 与 `show --json`、项目引用感知与安全确认弹窗、Doctor 上下文跳转、Projects 排序/批量标签/`.jdeck.json` 预览覆盖、Installed 排序、Download 隐藏已安装/归档格式筛选/重试、备份来源分类与 CLI `backups --kind`、进程雷达刷新间隔与 `http://localhost:<port>` 复制。
+
+### 新增
+
+1. **`SnapshotMaven` / `SnapshotGradle` 补齐 `alias` / `note`**（[`snapshot.rs`](crates/jdeck-core/src/snapshot.rs)）：严格脱敏且向后兼容旧版快照。
+2. **`apply_snapshot` 支持 `apply_metadata`**（[`snapshot.rs`](crates/jdeck-core/src/snapshot.rs) / [`Settings.tsx`](src/pages/Settings.tsx)）：换机应用快照时可选同步 JDK / Maven / Gradle 的别名与备注。
+3. **`maven current --json` / `gradle current --json` 补齐 `alias`**（[`tools.rs`](crates/jdeck-cli/src/tools.rs)）：与 `current --json` 100% 对称。
+4. **CLI `jdk show` / `maven show` / `gradle show <selector> [--json]`**（[`main.rs`](crates/jdeck-cli/src/main.rs) / [`tools.rs`](crates/jdeck-cli/src/tools.rs)）：输出完整元数据与引用项目列表。
+5. **Installed JDK 卡片显示「被 N 个项目引用」徽章**（[`Installed.tsx`](src/pages/Installed.tsx)）：悬停显示引用项目路径。
+6. **Maven / Gradle 卡片显示「被 N 个项目引用」徽章**（[`Maven.tsx`](src/pages/Maven.tsx) / [`Gradle.tsx`](src/pages/Gradle.tsx)）。
+7. **Projects 解绑项目二次确认弹窗**（[`Projects.tsx`](src/pages/Projects.tsx)）。
+8. **Doctor 不可自动修复项上下文跳转按钮**（[`Doctor.tsx`](src/pages/Doctor.tsx)）。
+9. **Projects 列表排序选择器**（[`Projects.tsx`](src/pages/Projects.tsx)）：支持 `默认 / 名称 / 状态 / 推荐主版本 / 标签`。
+10. **Projects 批量标签操作**（[`Projects.tsx`](src/pages/Projects.tsx)）：为当前筛选项目批量设置/清空 `tag`。
+11. **Projects 导出 `.jdeck.json` 预览与覆盖确认**（[`Projects.tsx`](src/pages/Projects.tsx)）。
+12. **Installed 列表排序选择器**（[`Installed.tsx`](src/pages/Installed.tsx)）：支持 `默认 / 版本降序 / 体积降序 / 别名`。
+13. **Download「隐藏已安装」+ 归档格式筛选 + 失败重试**（[`Download.tsx`](src/pages/Download.tsx)）。
+14. **统一备份管家来源分类与 CLI `backups --kind`**（[`backups.rs`](crates/jdeck-core/src/backups.rs) / [`main.rs`](crates/jdeck-cli/src/main.rs) / [`Settings.tsx`](src/pages/Settings.tsx)）。
+15. **JVM 进程雷达：刷新间隔选择（`5s/10s/30s`）+ 点击 `:port` 复制 `http://localhost:<port>`**（[`Processes.tsx`](src/pages/Processes.tsx)）。
+16. **自动化测试、双语对齐与全仓 `2.5.0` 门禁**：新增 `classify_backup_identifies_env_maven_gradle`、`jdk_show_and_backups_kind_work_end_to_end`，详见 [`plan/V2_5_PLAN.md`](plan/V2_5_PLAN.md)。
+
+---
+
 ## [2.4.0] - 2027-01-01
 
 > 十二项功能迭代：`MavenInstall` / `GradleInstall` `alias`/`note` 对称、CLI `maven`/`gradle alias`/`note`、桌面端编辑 UI 与命令面板补齐、Download 免费商用筛选/三态排序/并发状态条、Projects 批量对齐预览、Doctor 一键修复全部可修复项、CLI `snapshot export --out`/`diff`、CLI `doctor --fix [--yes]`、进程雷达监听端口筛选与 `jcmd` 复制、Settings 存储与缓存总览卡片、自动化测试与全量离线门禁。

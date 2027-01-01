@@ -236,6 +236,6 @@ export interface DoctorCheck {
   params?: Record<string, string>;
 }
 export interface MirrorProbeResult { preset: MirrorPreset; url: string; reachable: boolean; latency_ms: number | null; status_code: number | null; error: string | null }
-export interface BackupEntry { name: string; path: string; size_bytes: number; modified_secs: number }
+export interface BackupEntry { name: string; path: string; size_bytes: number; modified_secs: number; kind?: string }
 export interface BackupSummary { directory: string; count: number; total_bytes: number; entries: BackupEntry[] }
 export interface DoctorReport { score: number; checks: DoctorCheck[]; backups: string[] }

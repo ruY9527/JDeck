@@ -27,11 +27,11 @@ Usage:
   jdeck-cli ps [--json]
   jdeck-cli status [--disk] [--json]
   jdeck-cli env [--shell sh|pwsh|cmd]
-  jdeck-cli jdk import <dir> | jdk rm <id> [--yes] | jdk alias <id> <name|--clear> | jdk note <id> <text|--clear>
+  jdeck-cli jdk import <dir> | jdk show <id|major|alias> [--json] | jdk rm <id> [--yes] | jdk alias <id> <name|--clear> | jdk note <id> <text|--clear>
   jdeck-cli completions <bash|zsh|pwsh>
   jdeck-cli mirror bench
-  jdeck-cli backups [--json | prune --keep <N> [--yes]]
-  jdeck-cli snapshot export [--out <file> [--force]] | diff <file> | preview <file> | apply <file> [--mirrors] [--preferences] [--activate]
+  jdeck-cli backups [--json | --kind <env|maven|gradle> [--json] | prune --keep <N> [--yes]]
+  jdeck-cli snapshot export [--out <file> [--force]] | diff <file> | preview <file> | apply <file> [--mirrors] [--preferences] [--activate] [--metadata]
   jdeck-cli doctor [--json] [--strict] [--fix [--yes]]
 
 Commands:
@@ -204,6 +204,63 @@ fn run() -> Result<(), CliError> {
         "jdk" => {
             let store = jdeck_core::config::ConfigStore::user_default()?;
             match arguments.as_slice() {
+                [action, selector, flags @ ..] if action == "show" => {
+                    let json = match flags {
+                        [] => false,
+                        [flag] if flag == "--json" => true,
+                        _ => {
+                            return Err(CliError::usage(
+                                "Usage: jdeck-cli jdk show <id|major|alias> [--json]",
+                            ));
+                        }
+                    };
+                    let config = store.load()?;
+                    let jdk = jdeck_core::selection::select_jdk(&config, selector)?;
+                    let bound: Vec<_> = config
+                        .projects
+                        .iter()
+                        .filter(|p| p.jdk_id == jdk.id)
+                        .map(|p| p.path.to_string_lossy().into_owned())
+                        .collect();
+                    let is_global = config.global_jdk_id.as_deref() == Some(jdk.id.as_str());
+                    if json {
+                        let projects_json = bound
+                            .iter()
+                            .map(|p| json_str(p))
+                            .collect::<Vec<_>>()
+                            .join(", ");
+                        let alias = jdk
+                            .alias
+                            .as_deref()
+                            .map(json_str)
+                            .unwrap_or_else(|| "null".into());
+                        let note = jdk
+                            .note
+                            .as_deref()
+                            .map(json_str)
+                            .unwrap_or_else(|| "null".into());
+                        println!(
+                            "{{\n  \"id\": {},\n  \"version\": {},\n  \"major\": {},\n  \"vendor\": {},\n  \"arch\": {},\n  \"alias\": {alias},\n  \"note\": {note},\n  \"is_global\": {is_global},\n  \"size_bytes\": {},\n  \"path\": {},\n  \"projects\": [{projects_json}]\n}}",
+                            json_str(&jdk.id),
+                            json_str(&jdk.version),
+                            jdk.major_version,
+                            json_str(&jdk.vendor),
+                            json_str(&jdk.arch),
+                            jdk.size_bytes,
+                            json_str(&jdk.path.to_string_lossy()),
+                        );
+                    } else {
+                        println!("id={}", jdk.id);
+                        println!("version={}", jdk.version);
+                        println!("vendor={}", jdk.vendor);
+                        println!("arch={}", jdk.arch);
+                        println!("alias={}", jdk.alias.as_deref().unwrap_or(""));
+                        println!("note={}", jdk.note.as_deref().unwrap_or(""));
+                        println!("global={is_global}");
+                        println!("projects={}", bound.len());
+                        println!("path={}", jdk.path.display());
+                    }
+                }
                 [action, dir] if action == "import" => {
                     let path = PathBuf::from(dir);
                     let config = jdeck_core::scan::import(&store, &path)?;
@@ -294,6 +351,33 @@ fn run() -> Result<(), CliError> {
                 [flag] if flag == "--json" => {
                     let summary = jdeck_core::backups::list_backups(&store)?;
                     println!("{}", jdeck_core::backups::backups_to_pretty_json(&summary)?);
+                }
+                [flag, kind, rest @ ..] if flag == "--kind" => {
+                    let json = match rest {
+                        [] => false,
+                        [f] if f == "--json" => true,
+                        _ => {
+                            return Err(CliError::usage(
+                                "Usage: jdeck-cli backups --kind <env|maven|gradle> [--json]",
+                            ));
+                        }
+                    };
+                    let mut summary = jdeck_core::backups::list_backups(&store)?;
+                    summary
+                        .entries
+                        .retain(|entry| entry.kind.eq_ignore_ascii_case(kind));
+                    summary.count = summary.entries.len();
+                    summary.total_bytes = summary.entries.iter().map(|e| e.size_bytes).sum();
+                    if json {
+                        println!("{}", jdeck_core::backups::backups_to_pretty_json(&summary)?);
+                    } else {
+                        println!("kind={kind}");
+                        println!("count={}", summary.count);
+                        println!("bytes={}", summary.total_bytes);
+                        for entry in &summary.entries {
+                            println!("{}\t{}\t{}", entry.kind, entry.size_bytes, entry.name);
+                        }
+                    }
                 }
                 [action, flag, n, rest @ ..] if action == "prune" && flag == "--keep" => {
                     let keep = n.parse::<usize>().map_err(|_| {

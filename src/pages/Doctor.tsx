@@ -7,7 +7,7 @@ import type { DoctorReport } from "@/lib/types";
 import { useDeck } from "@/stores/deck";
 
 export function Doctor() {
-  const { acceptConfig, setError, config } = useDeck();
+  const { acceptConfig, setError, config, setPage } = useDeck();
   const { t } = useI18n();
   const [report,setReport] = useState<DoctorReport | null>(null); const [busy,setBusy] = useState(false); const [backup,setBackup] = useState(""); const [confirm,setConfirm] = useState(false); const [copied,setCopied] = useState<"md" | "json" | null>(null); const [statusFilter,setStatusFilter] = useState<"all" | "issues" | "passed">("all"); const [fixSummary,setFixSummary] = useState<string | null>(null);
   const copyReport = async (format: "md" | "json") => {
@@ -84,6 +84,10 @@ export function Doctor() {
           <Icon className={`mt-0.5 size-5 shrink-0 ${check.status === "passed" ? "text-emerald-600" : check.status === "warning" ? "text-amber-600" : "text-destructive"}`} />
           <div className="min-w-0 flex-1"><h2>{check.title_key ? t(check.title_key as MessageKey, check.params) : check.title}</h2><p className="mt-2 break-words text-xs leading-6 text-muted-foreground">{check.detail_key ? t(check.detail_key as MessageKey, check.params) : check.detail}</p></div>
           {check.can_fix && <Button size="sm" variant="outline" disabled={busy} onClick={() => void fix(check.id)}><Wrench />{t("doctor.fix")}</Button>}
+          {!check.can_fix && check.status !== "passed" && (() => {
+            const target = check.id.includes("project") ? "projects" : (check.id.includes("maven") || check.id.includes("gradle")) ? "buildtools" : "settings";
+            return <Button size="sm" variant="ghost" onClick={() => setPage(target)}>{t("doctor.openPage")}</Button>;
+          })()}
         </div>
       </article>;
     })}</div>

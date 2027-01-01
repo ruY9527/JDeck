@@ -565,3 +565,24 @@ fn snapshot_export_out_refuses_overwrite_and_doctor_fix_dry_runs() {
     assert_success(&fix_preview);
     assert!(stdout(&fix_preview).contains("dry_run=true"));
 }
+
+#[test]
+fn jdk_show_and_backups_kind_work_end_to_end() {
+    let fixture = Fixture::new();
+    let show = fixture.run(&["jdk", "show", "jdk17-old", "--json"]);
+    assert_success(&show);
+    let text = stdout(&show);
+    assert!(text.contains("\"id\": \"jdk17-old\""));
+    assert!(text.contains("\"projects\": ["));
+
+    let bkp_dir = fixture.home.join("backups");
+    fs::create_dir_all(&bkp_dir).unwrap();
+    fs::write(bkp_dir.join("maven-settings.xml.bak"), "<settings/>").unwrap();
+    fs::write(bkp_dir.join("env-test.json"), "{}").unwrap();
+
+    let filtered = fixture.run(&["backups", "--kind", "maven", "--json"]);
+    assert_success(&filtered);
+    let out = stdout(&filtered);
+    assert!(out.contains("maven-settings.xml.bak"));
+    assert!(!out.contains("env-test.json"));
+}

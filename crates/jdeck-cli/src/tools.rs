@@ -27,8 +27,13 @@ pub(crate) fn maven_current(
         }
     };
     if json {
+        let alias = selected
+            .alias
+            .as_deref()
+            .map(json_str)
+            .unwrap_or_else(|| "null".into());
         println!(
-            "{{\n  \"id\": {},\n  \"version\": {},\n  \"source\": {},\n  \"maven_home\": {}\n}}",
+            "{{\n  \"id\": {},\n  \"version\": {},\n  \"alias\": {alias},\n  \"source\": {},\n  \"maven_home\": {}\n}}",
             json_str(&selected.id),
             json_str(&selected.version),
             json_str(source),
@@ -68,8 +73,13 @@ pub(crate) fn gradle_current(
         }
     };
     if json {
+        let alias = selected
+            .alias
+            .as_deref()
+            .map(json_str)
+            .unwrap_or_else(|| "null".into());
         println!(
-            "{{\n  \"id\": {},\n  \"version\": {},\n  \"source\": {},\n  \"gradle_home\": {}\n}}",
+            "{{\n  \"id\": {},\n  \"version\": {},\n  \"alias\": {alias},\n  \"source\": {},\n  \"gradle_home\": {}\n}}",
             json_str(&selected.id),
             json_str(&selected.version),
             json_str(source),
@@ -150,6 +160,58 @@ pub(crate) fn handle_maven(arguments: &[String]) -> Result<(), CliError> {
                 }
             };
             maven_current(&store.load()?, json)?;
+        }
+        "show" => {
+            let (selector, json) = match rest {
+                [selector] => (selector.as_str(), false),
+                [selector, flag] if flag == "--json" => (selector.as_str(), true),
+                _ => {
+                    return Err(CliError::usage(
+                        "Usage: jdeck-cli maven show <id|version|alias> [--json]",
+                    ));
+                }
+            };
+            let config = store.load()?;
+            let install = selection::select_maven(&config, selector)?;
+            let bound: Vec<_> = config
+                .projects
+                .iter()
+                .filter(|p| p.maven_id.as_deref() == Some(install.id.as_str()))
+                .map(|p| p.path.to_string_lossy().into_owned())
+                .collect();
+            let is_active = config.active_maven_id.as_deref() == Some(install.id.as_str());
+            if json {
+                let alias = install
+                    .alias
+                    .as_deref()
+                    .map(json_str)
+                    .unwrap_or_else(|| "null".into());
+                let note = install
+                    .note
+                    .as_deref()
+                    .map(json_str)
+                    .unwrap_or_else(|| "null".into());
+                let projects_json = bound
+                    .iter()
+                    .map(|p| json_str(p))
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                println!(
+                    "{{\n  \"id\": {},\n  \"version\": {},\n  \"alias\": {alias},\n  \"note\": {note},\n  \"is_active\": {is_active},\n  \"size_bytes\": {},\n  \"path\": {},\n  \"projects\": [{projects_json}]\n}}",
+                    json_str(&install.id),
+                    json_str(&install.version),
+                    install.size_bytes,
+                    json_str(&install.path.to_string_lossy()),
+                );
+            } else {
+                println!("id={}", install.id);
+                println!("version={}", install.version);
+                println!("alias={}", install.alias.as_deref().unwrap_or(""));
+                println!("note={}", install.note.as_deref().unwrap_or(""));
+                println!("active={is_active}");
+                println!("projects={}", bound.len());
+                println!("path={}", install.path.display());
+            }
         }
         "alias" => {
             if rest.len() != 2 {
@@ -353,6 +415,58 @@ pub(crate) fn handle_gradle(arguments: &[String]) -> Result<(), CliError> {
                 }
             };
             gradle_current(&store.load()?, json)?;
+        }
+        "show" => {
+            let (selector, json) = match rest {
+                [selector] => (selector.as_str(), false),
+                [selector, flag] if flag == "--json" => (selector.as_str(), true),
+                _ => {
+                    return Err(CliError::usage(
+                        "Usage: jdeck-cli gradle show <id|version|alias> [--json]",
+                    ));
+                }
+            };
+            let config = store.load()?;
+            let install = selection::select_gradle(&config, selector)?;
+            let bound: Vec<_> = config
+                .projects
+                .iter()
+                .filter(|p| p.gradle_id.as_deref() == Some(install.id.as_str()))
+                .map(|p| p.path.to_string_lossy().into_owned())
+                .collect();
+            let is_active = config.active_gradle_id.as_deref() == Some(install.id.as_str());
+            if json {
+                let alias = install
+                    .alias
+                    .as_deref()
+                    .map(json_str)
+                    .unwrap_or_else(|| "null".into());
+                let note = install
+                    .note
+                    .as_deref()
+                    .map(json_str)
+                    .unwrap_or_else(|| "null".into());
+                let projects_json = bound
+                    .iter()
+                    .map(|p| json_str(p))
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                println!(
+                    "{{\n  \"id\": {},\n  \"version\": {},\n  \"alias\": {alias},\n  \"note\": {note},\n  \"is_active\": {is_active},\n  \"size_bytes\": {},\n  \"path\": {},\n  \"projects\": [{projects_json}]\n}}",
+                    json_str(&install.id),
+                    json_str(&install.version),
+                    install.size_bytes,
+                    json_str(&install.path.to_string_lossy()),
+                );
+            } else {
+                println!("id={}", install.id);
+                println!("version={}", install.version);
+                println!("alias={}", install.alias.as_deref().unwrap_or(""));
+                println!("note={}", install.note.as_deref().unwrap_or(""));
+                println!("active={is_active}");
+                println!("projects={}", bound.len());
+                println!("path={}", install.path.display());
+            }
         }
         "alias" => {
             if rest.len() != 2 {

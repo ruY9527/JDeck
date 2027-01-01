@@ -25,6 +25,7 @@ export function Installed() {
   const [metaBusy, setMetaBusy] = useState(false);
   const [jdkQuery, setJdkQuery] = useState("");
   const [vendorFilter, setVendorFilter] = useState("all");
+  const [sortBy, setSortBy] = useState<"default" | "version" | "size" | "alias">("default");
   const jdks = config?.jdks ?? [];
   const active = jdks.find((jdk) => jdk.id === config?.global_jdk_id);
   const vendors = useMemo(() => Array.from(new Set(jdks.map((jdk) => jdk.vendor))).sort(), [jdks]);
@@ -32,13 +33,17 @@ export function Installed() {
   const ltsCount = useMemo(() => jdks.filter((jdk) => [8, 11, 17, 21, 25].includes(jdk.major_version)).length, [jdks]);
   const filteredJdks = useMemo(() => {
     const needle = jdkQuery.trim().toLowerCase();
-    return jdks.filter((jdk) => {
+    const list = jdks.filter((jdk) => {
       if (vendorFilter !== "all" && jdk.vendor !== vendorFilter) return false;
       if (!needle) return true;
       return [jdk.name, jdk.version, jdk.vendor, jdk.arch, jdk.id, jdk.alias ?? "", jdk.note ?? ""]
         .some((value) => value.toLowerCase().includes(needle));
     });
-  }, [jdks, jdkQuery, vendorFilter]);
+    if (sortBy === "version") return [...list].sort((a, b) => b.version.localeCompare(a.version, undefined, { numeric: true }));
+    if (sortBy === "size") return [...list].sort((a, b) => b.size_bytes - a.size_bytes);
+    if (sortBy === "alias") return [...list].sort((a, b) => (a.alias ?? "zzz").localeCompare(b.alias ?? "zzz"));
+    return list;
+  }, [jdks, jdkQuery, vendorFilter, sortBy]);
   useEffect(() => { setVerification(""); setCopied(false); setCopiedExport(false); }, [active?.id]);
 
   const beginEditMeta = (jdk: Jdk) => {
@@ -149,9 +154,17 @@ export function Installed() {
       <span className="text-xs text-muted-foreground">{t("installed.list.summary", { count: jdks.length, lts: ltsCount, mb: totalSizeMb })}</span>
     </div>
     {jdks.length > 0 && <div className="panel mb-3 space-y-3">
-      <div className="relative">
-        <Search className="pointer-events-none absolute left-3 top-2.5 size-4 text-muted-foreground" />
-        <input className="field field-search w-full" aria-label={t("installed.search.aria")} placeholder={t("installed.search.placeholder")} value={jdkQuery} onChange={(e) => setJdkQuery(e.target.value)} />
+      <div className="flex flex-wrap gap-2">
+        <div className="relative min-w-44 flex-1">
+          <Search className="pointer-events-none absolute left-3 top-2.5 size-4 text-muted-foreground" />
+          <input className="field field-search w-full" aria-label={t("installed.search.aria")} placeholder={t("installed.search.placeholder")} value={jdkQuery} onChange={(e) => setJdkQuery(e.target.value)} />
+        </div>
+        <select className="field text-xs" aria-label={t("sort.label")} value={sortBy} onChange={(e) => setSortBy(e.target.value as typeof sortBy)}>
+          <option value="default">{t("sort.default")}</option>
+          <option value="version">{t("sort.versionDesc")}</option>
+          <option value="size">{t("sort.sizeDesc")}</option>
+          <option value="alias">{t("sort.alias")}</option>
+        </select>
       </div>
       {vendors.length > 1 && <div className="flex flex-wrap gap-2">
         <button type="button" className={`badge cursor-pointer ${vendorFilter === "all" ? "bg-primary/15 text-primary" : ""}`} onClick={() => setVendorFilter("all")}>{t("processes.filterAll")}</button>
@@ -161,6 +174,7 @@ export function Installed() {
     <div className="space-y-3">
       {filteredJdks.map((jdk) => {
         const source = jdk.source === "managed" ? t("installed.source.managed") : t("installed.source.imported");
+        const refs = (config?.projects ?? []).filter((p) => p.jdk_id === jdk.id);
         return <article key={jdk.id} className="panel">
           <div className="flex items-start gap-3">
             <div className="rounded-xl bg-muted p-3 text-primary"><Coffee className="size-5" /></div>
@@ -168,6 +182,7 @@ export function Installed() {
               <div className="flex flex-wrap items-center gap-2">
                 <h3 className="font-semibold">Java {jdk.version}</h3>
                 {jdk.alias && <span className="badge bg-primary/15 text-primary">{jdk.alias}</span>}
+                {refs.length > 0 && <span className="badge" title={refs.map((p) => p.path).join("\n")}>{t("refs.projects", { count: refs.length })}</span>}
                 <span className="badge">{jdk.arch}</span>
                 <span className="badge">{source}</span>
               </div>

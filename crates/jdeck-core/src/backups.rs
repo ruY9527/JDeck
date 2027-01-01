@@ -14,6 +14,21 @@ pub struct BackupEntry {
     pub path: PathBuf,
     pub size_bytes: u64,
     pub modified_secs: u64,
+    #[serde(default)]
+    pub kind: String,
+}
+
+pub fn classify_backup(name: &str) -> &'static str {
+    let lower = name.to_ascii_lowercase();
+    if lower.starts_with("maven") || lower.contains("settings.xml") {
+        "maven"
+    } else if lower.starts_with("gradle") || lower.contains("jdeck-mirrors.gradle") {
+        "gradle"
+    } else if lower.starts_with("env") || lower.ends_with(".json") {
+        "env"
+    } else {
+        "other"
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -57,11 +72,14 @@ pub fn list_backups(store: &ConfigStore) -> Result<BackupSummary> {
                 .map(|d| d.as_secs())
                 .unwrap_or(0);
             total_bytes = total_bytes.saturating_add(size_bytes);
+            let name = entry.file_name().to_string_lossy().into_owned();
+            let kind = classify_backup(&name).to_string();
             entries.push(BackupEntry {
-                name: entry.file_name().to_string_lossy().into_owned(),
+                name,
                 path,
                 size_bytes,
                 modified_secs,
+                kind,
             });
         }
     }
@@ -126,5 +144,13 @@ mod tests {
         assert_eq!(removed, 2);
         assert!(freed > 0);
         assert_eq!(list_backups(&store).unwrap().count, 2);
+    }
+
+    #[test]
+    fn classify_backup_identifies_env_maven_gradle() {
+        assert_eq!(classify_backup("maven-settings.xml.bak"), "maven");
+        assert_eq!(classify_backup("gradle-init.bak"), "gradle");
+        assert_eq!(classify_backup("env-20270101.json"), "env");
+        assert_eq!(classify_backup("misc.tmp"), "other");
     }
 }

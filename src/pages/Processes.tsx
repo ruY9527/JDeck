@@ -19,6 +19,7 @@ export function Processes() {
   const [portsOnly, setPortsOnly] = useState(false);
   const [sortByMem, setSortByMem] = useState(false);
   const [autoRefresh, setAutoRefresh] = useState(false);
+  const [refreshIntervalMs, setRefreshIntervalMs] = useState(5_000);
   const [expanded, setExpanded] = useState<Set<number>>(new Set());
   const [copied, setCopied] = useState<number | null>(null);
   const [dump, setDump] = useState<DumpView | null>(null);
@@ -37,9 +38,9 @@ export function Processes() {
   useEffect(() => { void refresh(); }, [refresh]);
   useEffect(() => {
     if (!autoRefresh) return;
-    const timer = window.setInterval(() => { void refresh(); }, 5_000);
+    const timer = window.setInterval(() => { void refresh(); }, refreshIntervalMs);
     return () => window.clearInterval(timer);
-  }, [autoRefresh, refresh]);
+  }, [autoRefresh, refreshIntervalMs, refresh]);
 
   const jdkOptions = useMemo(() => {
     const names = new Set<string>();
@@ -123,6 +124,11 @@ export function Processes() {
           <input type="checkbox" checked={autoRefresh} onChange={(event) => setAutoRefresh(event.target.checked)} />
           {t("processes.autoRefresh")}
         </label>
+        {autoRefresh && <select className="field h-8 py-0 text-xs" aria-label={t("processes.autoRefresh")} value={refreshIntervalMs} onChange={(e) => setRefreshIntervalMs(Number(e.target.value))}>
+          <option value={5000}>5s</option>
+          <option value={10000}>10s</option>
+          <option value={30000}>30s</option>
+        </select>}
         <Button variant="outline" onClick={() => void api.openDataDir("dumps")}><FolderOpen />{t("settings.dirs.dumps")}</Button>
         <Button variant="outline" disabled={!filtered.length} onClick={() => void copy(JSON.stringify(filtered, null, 2), -999999)}>{copied === -999999 ? <Clipboard /> : <Copy />}{copied === -999999 ? t("processes.copied") : t("processes.copyJson")}</Button>
         <Button variant="outline" disabled={loading} onClick={() => void refresh()}><RefreshCw className={loading ? "animate-spin" : ""} />{t("processes.refresh")}</Button>
@@ -166,7 +172,7 @@ export function Processes() {
                 <button type="button" className="badge cursor-pointer" onClick={() => void copy(String(process.pid), process.pid * 10 + 1)}>PID {process.pid}</button>
                 {process.xmx && <span className="badge">-Xmx {process.xmx}</span>}
                 {process.xms && <span className="badge">-Xms {process.xms}</span>}
-                {process.serverPort && <span className="badge">:{process.serverPort}</span>}
+                {process.serverPort && <button type="button" className="badge cursor-pointer text-primary" onClick={() => void copy(`http://localhost:${process.serverPort}`, process.pid * 100 + 7)}>:{process.serverPort}</button>}
                 {process.profile && <span className="badge">{process.profile}</span>}
                 {process.ports.map((port) => <button key={port} type="button" className="badge cursor-pointer text-primary" onClick={() => void copy(String(port), process.pid * 100000 + port)}>{t("processes.port", { port })}</button>)}
               </div>
