@@ -15,10 +15,12 @@ Usage:
   jdeck-cli use <id|major>
   jdeck-cli local <id|major> [--file]
   jdeck-cli projects [--json|--drift|--tag <tag> [--json]|tag <path|name> <tag|--clear>]
-  jdeck-cli maven ls [--json] | maven current [--json] | maven use <id|version> | maven local <id|version|--clear>
+  jdeck-cli maven ls [--json] | maven current [--json] | maven use <id|version|alias> | maven local <id|version|--clear>
+  jdeck-cli maven alias <id> <name|--clear> | maven note <id> <text|--clear>
   jdeck-cli maven mirror [official|aliyun|tencent|huawei]
   jdeck-cli maven cache scan | clean [--yes]
-  jdeck-cli gradle ls [--json] | gradle current [--json] | gradle use <id|version> | gradle local <id|version|--clear>
+  jdeck-cli gradle ls [--json] | gradle current [--json] | gradle use <id|version|alias> | gradle local <id|version|--clear>
+  jdeck-cli gradle alias <id> <name|--clear> | gradle note <id> <text|--clear>
   jdeck-cli gradle mirror [official|aliyun|tencent|huawei]
   jdeck-cli gradle cache ls | clean <dir> [--yes]
   jdeck-cli init [--jdk <id|major>] [--maven <id|ver>] [--gradle <id|ver>] [--force]
@@ -29,8 +31,8 @@ Usage:
   jdeck-cli completions <bash|zsh|pwsh>
   jdeck-cli mirror bench
   jdeck-cli backups [--json | prune --keep <N> [--yes]]
-  jdeck-cli snapshot export | preview <file> | apply <file> [--mirrors] [--preferences] [--activate]
-  jdeck-cli doctor [--json] [--strict]
+  jdeck-cli snapshot export [--out <file> [--force]] | diff <file> | preview <file> | apply <file> [--mirrors] [--preferences] [--activate]
+  jdeck-cli doctor [--json] [--strict] [--fix [--yes]]
 
 Commands:
   ls, list [--json]     List JDKs with effective/global markers (or JSON)
@@ -342,22 +344,32 @@ fn run() -> Result<(), CliError> {
         "doctor" => {
             let mut json = false;
             let mut strict = false;
+            let mut fix = false;
+            let mut yes = false;
             for flag in &arguments {
                 match flag.as_str() {
                     "--json" => json = true,
                     "--strict" => strict = true,
+                    "--fix" => fix = true,
+                    "--yes" => yes = true,
                     _ => {
                         return Err(CliError::usage(
-                            "Usage: jdeck-cli doctor [--json] [--strict]",
+                            "Usage: jdeck-cli doctor [--json] [--strict] [--fix [--yes]]",
                         ))
                     }
                 }
             }
-            jdk::doctor_report(
-                &jdeck_core::config::ConfigStore::user_default()?,
-                json,
-                strict,
-            )?;
+            if yes && !fix {
+                return Err(CliError::usage(
+                    "Usage: jdeck-cli doctor [--json] [--strict] [--fix [--yes]]",
+                ));
+            }
+            let store = jdeck_core::config::ConfigStore::user_default()?;
+            if fix {
+                jdk::doctor_fix(&store, !yes)?;
+            } else {
+                jdk::doctor_report(&store, json, strict)?;
+            }
         }
         _ => {
             return Err(CliError::usage(format!(

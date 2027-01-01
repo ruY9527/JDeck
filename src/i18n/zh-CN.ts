@@ -580,6 +580,17 @@ export const zhCN = {
   "projects.drift.count": "漂移 {count} 项",
   "projects.drift.clean": "无漂移",
   "projects.card.copyCmd": "复制终端查看命令",
+  "download.filter.freeOnly": "仅看可免费商用",
+  "download.sort.largest": "按体积最大",
+  "download.activeSlots": "进行中任务：{count} / 2",
+  "projects.batchAlign.button": "一键对齐 {count} 个项目",
+  "projects.batchAlign.title": "批量按推荐版本对齐",
+  "projects.batchAlign.done": "已对齐 {count} 个项目。",
+  "doctor.fixAll": "修复全部可修复项",
+  "doctor.fixAll.done": "已修复 {count} 项，得分 {before} → {after}。",
+  "processes.filterPortsOnly": "仅看监听端口",
+  "processes.copyJcmd": "复制 jcmd",
+  "settings.disk.title": "存储与缓存总览",
 } as const;
 
 export type MessageKey = keyof typeof zhCN;

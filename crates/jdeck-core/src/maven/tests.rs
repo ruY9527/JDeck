@@ -356,6 +356,8 @@ fn removal_protects_project_bindings_and_managed_directories() {
                 path: managed_path.clone(),
                 source: MavenSource::Managed,
                 size_bytes: 0,
+                alias: None,
+                note: None,
             });
             Ok(())
         })

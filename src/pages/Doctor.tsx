@@ -9,7 +9,7 @@ import { useDeck } from "@/stores/deck";
 export function Doctor() {
   const { acceptConfig, setError, config } = useDeck();
   const { t } = useI18n();
-  const [report,setReport] = useState<DoctorReport | null>(null); const [busy,setBusy] = useState(false); const [backup,setBackup] = useState(""); const [confirm,setConfirm] = useState(false); const [copied,setCopied] = useState<"md" | "json" | null>(null); const [statusFilter,setStatusFilter] = useState<"all" | "issues" | "passed">("all");
+  const [report,setReport] = useState<DoctorReport | null>(null); const [busy,setBusy] = useState(false); const [backup,setBackup] = useState(""); const [confirm,setConfirm] = useState(false); const [copied,setCopied] = useState<"md" | "json" | null>(null); const [statusFilter,setStatusFilter] = useState<"all" | "issues" | "passed">("all"); const [fixSummary,setFixSummary] = useState<string | null>(null);
   const copyReport = async (format: "md" | "json") => {
     if (!report) return;
     const text = format === "json"
@@ -20,7 +20,25 @@ export function Doctor() {
   };
   const refresh = useCallback(async () => { setBusy(true); try { setReport(await api.doctor()); } catch (error) { setError(String(error)); } finally { setBusy(false); } },[setError]);
   useEffect(() => { void refresh(); },[refresh,config?.revision]);
-  async function fix(id: string) { setBusy(true); try { acceptConfig(await api.doctorFix(id)); setReport(await api.doctor()); } catch (error) { setError(String(error)); } finally { setBusy(false); } }
+  async function fix(id: string) { setBusy(true); setFixSummary(null); try { acceptConfig(await api.doctorFix(id)); setReport(await api.doctor()); } catch (error) { setError(String(error)); } finally { setBusy(false); } }
+  async function fixAll() {
+    if (!report) return;
+    const fixable = report.checks.filter((check) => check.can_fix && check.status !== "passed");
+    if (!fixable.length) return;
+    const before = report.score;
+    setBusy(true); setFixSummary(null);
+    let fixed = 0;
+    try {
+      for (const item of fixable) {
+        try { acceptConfig(await api.doctorFix(item.id)); fixed += 1; }
+        catch (error) { setError(String(error)); }
+      }
+      const next = await api.doctor();
+      setReport(next);
+      setFixSummary(t("doctor.fixAll.done", { count: fixed, before, after: next.score }));
+    } catch (error) { setError(String(error)); }
+    finally { setBusy(false); }
+  }
   async function restore() { setConfirm(false); setBusy(true); try { acceptConfig(await api.restoreEnvironment(backup)); setReport(await api.doctor()); } catch (error) { setError(String(error)); } finally { setBusy(false); } }
   return <div>
     <header className="page-header">
@@ -28,9 +46,11 @@ export function Doctor() {
       <div className="flex flex-wrap gap-2">
         <Button variant="outline" disabled={!report} onClick={() => void copyReport("md")}>{copied === "md" ? <Check /> : <Copy />}{t("doctor.copyMarkdown")}</Button>
         <Button variant="outline" disabled={!report} onClick={() => void copyReport("json")}>{copied === "json" ? <Check /> : <Copy />}{t("doctor.copyJson")}</Button>
+        {!!report?.checks.some((c) => c.can_fix && c.status !== "passed") && <Button variant="outline" disabled={busy} onClick={() => void fixAll()}><Wrench />{t("doctor.fixAll")}</Button>}
         <Button variant="outline" disabled={busy} onClick={() => void refresh()}><RefreshCw className={busy ? "animate-spin" : ""} />{t("doctor.refresh")}</Button>
       </div>
     </header>
+    {fixSummary && <p role="status" className="mb-4 rounded-xl border border-emerald-500/30 bg-emerald-500/5 px-4 py-2 text-xs text-emerald-700 dark:text-emerald-400">{fixSummary}</p>}
     <section className="panel mb-5 flex items-center gap-5">
       <div className={`flex size-20 shrink-0 items-center justify-center rounded-full border-4 text-2xl font-bold ${!report ? "border-border text-muted-foreground" : report.score >= 90 ? "border-emerald-500/30 text-emerald-600" : "border-amber-500/30 text-amber-600"}`}>{report ? report.score : "—"}</div>
       <div className="min-w-0 flex-1">

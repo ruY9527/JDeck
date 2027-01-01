@@ -16,6 +16,7 @@ export function Processes() {
   const [loading, setLoading] = useState(false);
   const [query, setQuery] = useState("");
   const [jdkFilter, setJdkFilter] = useState<string>("all");
+  const [portsOnly, setPortsOnly] = useState(false);
   const [sortByMem, setSortByMem] = useState(false);
   const [autoRefresh, setAutoRefresh] = useState(false);
   const [expanded, setExpanded] = useState<Set<number>>(new Set());
@@ -52,12 +53,13 @@ export function Processes() {
     const needle = query.trim().toLowerCase();
     const list = processes.filter((process) => {
       if (jdkFilter !== "all" && process.jdkName !== jdkFilter) return false;
+      if (portsOnly && !process.ports.length && !process.serverPort) return false;
       if (!needle) return true;
       return [String(process.pid), process.displayName, process.commandLine, process.jdkName ?? "", ...process.ports.map(String)]
         .some((value) => value.toLowerCase().includes(needle));
     });
     return sortByMem ? [...list].sort((a, b) => b.memoryBytes - a.memoryBytes) : list;
-  }, [processes, query, jdkFilter, sortByMem]);
+  }, [processes, query, jdkFilter, portsOnly, sortByMem]);
 
   const totalMemoryMb = useMemo(
     () => Math.round(filtered.reduce((sum, item) => sum + item.memoryBytes, 0) / (1024 * 1024)),
@@ -141,7 +143,10 @@ export function Processes() {
             {jdkOptions.map((name) => <button key={name} type="button" className={`badge cursor-pointer ${jdkFilter === name ? "bg-primary/15 text-primary" : ""}`} onClick={() => setJdkFilter(name)}>{name}</button>)}
           </>}
         </div>
-        <button type="button" className={`badge cursor-pointer ${sortByMem ? "bg-primary/15 text-primary" : ""}`} onClick={() => setSortByMem((prev) => !prev)}>{sortByMem ? t("processes.sortMemory") : t("processes.sortDefault")}</button>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className={`badge cursor-pointer ${portsOnly ? "bg-primary/15 text-primary" : ""}`} onClick={() => setPortsOnly((prev) => !prev)}>{t("processes.filterPortsOnly")}</button>
+          <button type="button" className={`badge cursor-pointer ${sortByMem ? "bg-primary/15 text-primary" : ""}`} onClick={() => setSortByMem((prev) => !prev)}>{sortByMem ? t("processes.sortMemory") : t("processes.sortDefault")}</button>
+        </div>
       </div>
       <p className="hint">{t("processes.summary", { count: filtered.length, mem: totalMemoryMb })}</p>
     </section>
@@ -180,6 +185,9 @@ export function Processes() {
               </Button>
               <Button size="sm" variant="outline" onClick={() => void copy(process.commandLine, process.pid)}>
                 {copied === process.pid ? <Clipboard /> : <Copy />}{copied === process.pid ? t("processes.copied") : t("processes.copyCommand")}
+              </Button>
+              <Button size="sm" variant="outline" onClick={() => void copy(`jcmd ${process.pid} VM.flags`, -process.pid - 10000)}>
+                {copied === -process.pid - 10000 ? <Clipboard /> : <Copy />}{t("processes.copyJcmd")}
               </Button>
               <Button size="sm" variant="outline" onClick={() => void openDump(process)}><FileDown />{t("processes.dump")}</Button>
               <Button size="sm" variant="outline" className="text-destructive" onClick={() => setConfirm({ process })}><Square />{t("processes.terminate")}</Button>

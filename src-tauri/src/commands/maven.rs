@@ -121,6 +121,22 @@ pub fn cancel_maven_install(runtime: tauri::State<'_, crate::jobs::Runtime>) -> 
 }
 
 #[tauri::command]
+pub async fn update_maven_meta(
+    app: tauri::AppHandle,
+    id: String,
+    alias: Option<String>,
+    note: Option<String>,
+) -> Result<Config, String> {
+    let store = app.state::<ConfigStore>().inner().clone();
+    let config = blocking(move || {
+        jdeck_core::maven::update_maven_meta(&store, &id, alias.as_deref(), note.as_deref())
+    })
+    .await?;
+    notify(&app, &config);
+    Ok(config)
+}
+
+#[tauri::command]
 pub async fn activate_maven(app: tauri::AppHandle, id: String) -> Result<Config, String> {
     let store = app.state::<ConfigStore>().inner().clone();
     let source = shim_source(&app).map_err(|e| e.to_string())?;

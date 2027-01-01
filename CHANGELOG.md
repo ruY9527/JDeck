@@ -6,6 +6,27 @@ JDeck 的全部版本演进。格式参考 [Keep a Changelog](https://keepachang
 
 ---
 
+## [2.4.0] - 2027-01-01
+
+> 十二项功能迭代：`MavenInstall` / `GradleInstall` `alias`/`note` 对称、CLI `maven`/`gradle alias`/`note`、桌面端编辑 UI 与命令面板补齐、Download 免费商用筛选/三态排序/并发状态条、Projects 批量对齐预览、Doctor 一键修复全部可修复项、CLI `snapshot export --out`/`diff`、CLI `doctor --fix [--yes]`、进程雷达监听端口筛选与 `jcmd` 复制、Settings 存储与缓存总览卡片、自动化测试与全量离线门禁。
+
+### 新增
+
+1. **`MavenInstall` / `GradleInstall` 元数据对称**（[`model.rs`](crates/jdeck-core/src/model.rs) / [`selection.rs`](crates/jdeck-core/src/selection.rs) / [`maven/install.rs`](crates/jdeck-core/src/maven/install.rs) / [`gradle/install.rs`](crates/jdeck-core/src/gradle/install.rs)）：补齐 `#[serde(default)] alias` / `note`、`update_maven_meta` / `update_gradle_meta` 与别名匹配。
+2. **CLI `maven`/`gradle alias`/`note`**（[`tools.rs`](crates/jdeck-cli/src/tools.rs)）：支持 `<id> <value|--clear>`，`ls` 输出 `alias=...`，`use <alias>` 可用。
+3. **桌面端 Maven / Gradle 别名备注编辑与命令面板补齐**（[`Maven.tsx`](src/pages/Maven.tsx) / [`Gradle.tsx`](src/pages/Gradle.tsx) / [`CommandPalette.tsx`](src/components/CommandPalette.tsx)）：新增 `update_maven_meta` / `update_gradle_meta` IPC 与内联编辑 UI。
+4. **Download 免费商用筛选、三态排序与并发槽位提示**（[`Download.tsx`](src/pages/Download.tsx)）：支持 `仅看可免费商用`、`默认 / 最小 / 最大` 排序及 `进行中 X / 2`。
+5. **Projects 批量「按推荐版本对齐」**（[`Projects.tsx`](src/pages/Projects.tsx)）：聚合可匹配 `mismatch` 项目，确认弹窗预览后逐项对齐。
+6. **Doctor 一键修复全部可修复项**（[`Doctor.tsx`](src/pages/Doctor.tsx)）：顺序执行带备份事务的自动修复并展示得分变化。
+7. **CLI `snapshot export --out <file> [--force]` 与 `snapshot diff <file>`**（[`snapshot_cmd.rs`](crates/jdeck-cli/src/snapshot_cmd.rs)）：默认拒绝覆盖已有文件，`diff` 只输出差异项。
+8. **CLI `doctor --fix [--yes]`**（[`jdk.rs`](crates/jdeck-cli/src/jdk.rs) / [`main.rs`](crates/jdeck-cli/src/main.rs)）：默认 `dry_run=true` 预览，`--yes` 执行自动修复。
+9. **JVM 进程雷达：仅看监听端口与 `jcmd` 复制**（[`Processes.tsx`](src/pages/Processes.tsx)）：支持快速过滤监听端口进程与一键复制 `jcmd <pid> VM.flags`。
+10. **Settings 存储与缓存总览卡片**（[`Settings.tsx`](src/pages/Settings.tsx)）：展示 JDK / Maven / Gradle / Backups 占比条与快捷跳转。
+11. **自动化测试与 i18n 同步**：新增 `snapshot_export_out_refuses_overwrite_and_doctor_fix_dry_runs`，中英词典 100% Key 对齐。
+12. **版本统一与分发模板同步**：全仓 6 处版本统一升至 `2.4.0`，同步 [`packaging/homebrew/jdeck.rb`](packaging/homebrew/jdeck.rb)，详见 [`plan/V2_4_PLAN.md`](plan/V2_4_PLAN.md)。
+
+---
+
 ## [2.3.0] - 2027-01-01
 
 > 十二项功能迭代：CLI `current`/`maven current`/`gradle current --json` 与 `projects tag`/`--tag`、快照纳入 `Jdk.alias`/`note` 与粘贴导入、Installed 搜索筛选与汇总、Doctor 状态筛选、备份管家自定义 `keep` 策略与预览、Settings 代理连通性测试、进程雷达线程快照检索与 `dumps/` 直达、命令面板检索与动作补齐、Projects 漂移汇总与快捷命令复制、自动化测试及全量 9 项离线门禁。

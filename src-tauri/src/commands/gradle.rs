@@ -113,6 +113,22 @@ pub fn cancel_gradle_install(
 }
 
 #[tauri::command]
+pub async fn update_gradle_meta(
+    app: tauri::AppHandle,
+    id: String,
+    alias: Option<String>,
+    note: Option<String>,
+) -> Result<Config, String> {
+    let store = app.state::<ConfigStore>().inner().clone();
+    let config = blocking(move || {
+        jdeck_core::gradle::update_gradle_meta(&store, &id, alias.as_deref(), note.as_deref())
+    })
+    .await?;
+    notify(&app, &config);
+    Ok(config)
+}
+
+#[tauri::command]
 pub async fn activate_gradle(app: tauri::AppHandle, id: String) -> Result<Config, String> {
     let store = app.state::<ConfigStore>().inner().clone();
     let source = shim_source(&app).map_err(|e| e.to_string())?;

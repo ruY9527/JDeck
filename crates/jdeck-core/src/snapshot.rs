@@ -677,6 +677,8 @@ mod tests {
                 path: home.join("mavens").join("private"),
                 source: MavenSource::Managed,
                 size_bytes: 42,
+                alias: None,
+                note: None,
             });
             config.active_maven_id = Some("maven-3.9.9".into());
         }
@@ -807,6 +809,8 @@ mod tests {
                     path: store.home().join("gradles").join("private"),
                     source: crate::model::GradleSource::Managed,
                     size_bytes: 99,
+                    alias: None,
+                    note: None,
                 });
                 config.active_gradle_id = Some("gradle-8.10.2".into());
                 Ok(())

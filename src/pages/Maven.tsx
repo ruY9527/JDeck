@@ -46,6 +46,18 @@ export function MavenPanel() {
   const [showInstall, setShowInstall] = useState(false);
   const [useMirror, setUseMirror] = useState(false);
   const [stale, setStale] = useState<MavenStaleReport | null>(null);
+  const [editingMetaId, setEditingMetaId] = useState<string | null>(null);
+  const [draftAlias, setDraftAlias] = useState("");
+  const [draftNote, setDraftNote] = useState("");
+  const saveMavenMeta = async (id: string) => {
+    setPending(`meta:${id}`); setError(null);
+    try {
+      acceptConfig(await api.updateMavenMeta(id, draftAlias.trim() || null, draftNote.trim() || null));
+      setEditingMetaId(null);
+      await refresh();
+    } catch (cause) { setError(String(cause)); }
+    finally { setPending(null); }
+  };
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -249,13 +261,21 @@ export function MavenPanel() {
           {mavens.map((install) => <div key={install.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border px-3 py-2">
             <div className="min-w-0">
               <p className="flex flex-wrap items-center gap-2 text-sm font-medium text-foreground">{install.name}
+                {install.alias && <span className="badge bg-primary/15 text-primary">{install.alias}</span>}
                 {active?.id === install.id && <span className="badge text-primary">{t("mavenVersions.inUse")}</span>}
                 <span className="badge">{t(`mavenVersions.source.${install.source}` as MessageKey)}</span>
               </p>
-              <p className="mt-1 break-all text-xs text-muted-foreground">{install.path} · {formatSize(install.size_bytes, t("common.unknown"))}</p>
+              <p className="mt-1 break-all text-xs text-muted-foreground">{install.path} · {formatSize(install.size_bytes, t("common.unknown"))}{install.note ? ` · ${install.note}` : ""}</p>
+              {editingMetaId === install.id && <form className="mt-2 flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); void saveMavenMeta(install.id); }}>
+                <input className="field w-32 text-xs" placeholder={t("installed.meta.aliasPlaceholder")} value={draftAlias} onChange={(e) => setDraftAlias(e.target.value)} disabled={disabled} />
+                <input className="field min-w-40 flex-1 text-xs" placeholder={t("installed.meta.notePlaceholder")} value={draftNote} onChange={(e) => setDraftNote(e.target.value)} disabled={disabled} />
+                <Button type="submit" size="sm" disabled={disabled}>{t("installed.meta.save")}</Button>
+                <Button type="button" size="sm" variant="ghost" disabled={disabled} onClick={() => setEditingMetaId(null)}>{t("common.cancel")}</Button>
+              </form>}
             </div>
             <div className="flex gap-2">
               {active?.id !== install.id && <Button size="sm" variant="outline" disabled={disabled} onClick={() => void switchMaven(install)}>{t("mavenVersions.activate")}</Button>}
+              <Button size="sm" variant="ghost" disabled={disabled} onClick={() => { setEditingMetaId(install.id); setDraftAlias(install.alias ?? ""); setDraftNote(install.note ?? ""); }}>{t("installed.meta.edit")}</Button>
               <Button size="sm" variant="ghost" disabled={disabled} onClick={() => void api.openMavenDirectory(install.id)}>{t("mavenVersions.open")}</Button>
               <Button size="sm" variant="ghost" disabled={disabled} onClick={() => void remove(install)}>{t("mavenVersions.remove")}</Button>
             </div>

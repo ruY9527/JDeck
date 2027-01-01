@@ -47,6 +47,10 @@ pub struct MavenInstall {
     pub path: PathBuf,
     pub source: MavenSource,
     pub size_bytes: u64,
+    #[serde(default)]
+    pub alias: Option<String>,
+    #[serde(default)]
+    pub note: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -66,6 +70,10 @@ pub struct GradleInstall {
     pub path: PathBuf,
     pub source: GradleSource,
     pub size_bytes: u64,
+    #[serde(default)]
+    pub alias: Option<String>,
+    #[serde(default)]
+    pub note: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq, Eq)]
@@ -507,6 +515,8 @@ mod tests {
             path: home.join("mavens").join("apache-maven-3.9.9"),
             source: MavenSource::Managed,
             size_bytes: 9_000_000,
+            alias: None,
+            note: None,
         };
         let binding = Project {
             path: home.join("repo"),

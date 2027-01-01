@@ -174,6 +174,8 @@ pub fn import_gradle(store: &ConfigStore, directory: &Path) -> Result<GradleInst
         path: path.clone(),
         source: GradleSource::Imported,
         size_bytes: directory_size(&path).unwrap_or(0),
+        alias: None,
+        note: None,
     };
     store.update(|config| {
         config.gradles.push(install.clone());
@@ -360,6 +362,8 @@ pub(super) fn commit_gradle_install(
         path: target.clone(),
         source: GradleSource::Managed,
         size_bytes: directory_size(source).unwrap_or(0),
+        alias: None,
+        note: None,
     };
     transport::check_cancel(cancel)?;
     fs::rename(source, &target)?;
@@ -455,6 +459,46 @@ pub fn activate_gradle(store: &ConfigStore, id: &str) -> Result<Config> {
     healthy_gradle(&install.path)?;
     store.update(|config| {
         config.active_gradle_id = Some(id.to_string());
+        Ok(())
+    })
+}
+
+/// Update optional `alias` (validated unique, case-insensitive) and `note` for a Gradle install.
+pub fn update_gradle_meta(
+    store: &ConfigStore,
+    id: &str,
+    alias: Option<&str>,
+    note: Option<&str>,
+) -> Result<Config> {
+    let normalized_alias = alias
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(ToOwned::to_owned);
+    let normalized_note = note
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(ToOwned::to_owned);
+    store.update(|config| {
+        if let Some(target_alias) = &normalized_alias {
+            if config.gradles.iter().any(|gradle| {
+                gradle.id != id
+                    && gradle
+                        .alias
+                        .as_deref()
+                        .is_some_and(|existing| existing.eq_ignore_ascii_case(target_alias))
+            }) {
+                return Err(Error::Invalid(format!(
+                    "Gradle alias '{target_alias}' is already in use"
+                )));
+            }
+        }
+        let target = config
+            .gradles
+            .iter_mut()
+            .find(|gradle| gradle.id == id)
+            .ok_or_else(|| Error::Invalid("Unknown Gradle".into()))?;
+        target.alias = normalized_alias;
+        target.note = normalized_note;
         Ok(())
     })
 }

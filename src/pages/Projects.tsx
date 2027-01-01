@@ -43,6 +43,8 @@ export function Projects() {
   const [tagDraft, setTagDraft] = useState("");
   const [copiedPath, setCopiedPath] = useState<string | null>(null);
   const [showDrift, setShowDrift] = useState(false);
+  const [confirmBatchAlign, setConfirmBatchAlign] = useState(false);
+  const [batchNotice, setBatchNotice] = useState<string | null>(null);
   const disabled = busy || pending !== null;
 
   const refresh = useCallback(async () => {
@@ -125,6 +127,29 @@ export function Projects() {
   }
 
   const tags = Array.from(new Set(items.map((item) => item.binding.tag).filter((value): value is string => !!value))).sort();
+  const alignableItems = items
+    .map((item) => {
+      if (item.recommendation_status !== "mismatch" || !item.directory_exists) return null;
+      const target = matchingJdk(config, item.inspection?.recommended_major ?? null);
+      return target ? { item, target } : null;
+    })
+    .filter((entry): entry is { item: ProjectListItem; target: NonNullable<ReturnType<typeof matchingJdk>> } => entry !== null);
+  async function runBatchAlign() {
+    setConfirmBatchAlign(false);
+    setPending("batch-align"); setError(null); setBatchNotice(null);
+    let done = 0;
+    try {
+      let latest = config;
+      for (const { item, target } of alignableItems) {
+        latest = await api.bindProject(item.binding.path, target.id, false);
+        done += 1;
+      }
+      if (latest) acceptConfig(latest);
+      await refresh();
+      setBatchNotice(t("projects.batchAlign.done", { count: done }));
+    } catch (reason) { setError(String(reason)); }
+    finally { setPending(null); }
+  }
   const matchedCount = items.filter((item) => item.recommendation_status === "matched").length;
   const mismatchCount = items.filter((item) => item.recommendation_status === "mismatch").length;
   const missingJdkCount = items.filter((item) => item.recommendation_status === "missing_jdk").length;
@@ -155,11 +180,28 @@ export function Projects() {
   return <div>
     <header className="page-header">
       <div><p className="eyebrow">{t("projects.eyebrow")}</p><h1>{t("projects.title")}</h1><p>{t("projects.subtitle")}</p></div>
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
+        {alignableItems.length > 0 && <Button variant="outline" disabled={disabled} onClick={() => setConfirmBatchAlign(true)}><WandSparkles />{t("projects.batchAlign.button", { count: alignableItems.length })}</Button>}
         <Button variant="outline" size="icon" aria-label={t("projects.refresh")} disabled={disabled || loading} onClick={() => void refresh()}><RefreshCw className={loading ? "animate-spin" : ""} /></Button>
         <Button disabled={disabled} onClick={() => void addProject()}><FolderPlus />{t("projects.add")}</Button>
       </div>
     </header>
+    {batchNotice && <p role="status" className="mb-4 rounded-xl border border-emerald-500/30 bg-emerald-500/5 px-4 py-2 text-xs text-emerald-700 dark:text-emerald-400">{batchNotice}</p>}
+    {confirmBatchAlign && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-6">
+      <section role="alertdialog" aria-modal="true" className="panel max-w-lg space-y-4 shadow-xl">
+        <h2>{t("projects.batchAlign.title")}</h2>
+        <div className="max-h-48 space-y-1 overflow-auto text-xs">
+          {alignableItems.map(({ item, target }) => <div key={item.binding.path} className="flex items-center justify-between gap-2 rounded border border-border px-2 py-1.5">
+            <span className="truncate font-mono">{item.inspection?.name ?? item.binding.path}</span>
+            <span className="shrink-0 text-muted-foreground">{item.bound_jdk?.version ?? "?"} → {target.version}</span>
+          </div>)}
+        </div>
+        <div className="flex justify-end gap-2">
+          <Button variant="outline" autoFocus onClick={() => setConfirmBatchAlign(false)}>{t("common.cancel")}</Button>
+          <Button onClick={() => void runBatchAlign()}>{t("common.confirm")}</Button>
+        </div>
+      </section>
+    </div>}
     {error && <div role="alert" className="panel mb-4 border-destructive/30"><p className="break-words text-sm text-destructive">{error}</p><Button className="mt-3" variant="outline" disabled={loading} onClick={() => void refresh()}>{t("common.retry")}</Button></div>}
     {draft && <section className="panel mb-5 space-y-4" aria-label={t("projects.alert.aria")}>
       <div><p className="eyebrow">{t("projects.new.eyebrow")}</p><h2 className="mt-1 break-all">{draft.name}</h2><p className="mt-1 break-all text-xs text-muted-foreground">{draft.path}</p></div>

@@ -1,4 +1,4 @@
-use crate::{no_arguments, profile_home, CliError};
+use crate::{profile_home, CliError};
 use jdeck_core::{
     config::ConfigStore, gradle, jvm, maven, projects, selection, snapshot, terminal,
 };
@@ -305,9 +305,69 @@ pub(crate) fn handle_snapshot(arguments: &[String]) -> Result<(), CliError> {
     let profile = profile_home()?;
     match subcommand {
         "export" => {
-            no_arguments(rest, "jdeck-cli snapshot export")?;
+            let mut out: Option<&str> = None;
+            let mut force = false;
+            let mut index = 0;
+            while index < rest.len() {
+                match rest[index].as_str() {
+                    "--out" => {
+                        let Some(path) = rest.get(index + 1) else {
+                            return Err(CliError::usage(
+                                "Usage: jdeck-cli snapshot export [--out <file> [--force]]",
+                            ));
+                        };
+                        out = Some(path.as_str());
+                        index += 2;
+                    }
+                    "--force" => {
+                        force = true;
+                        index += 1;
+                    }
+                    _ => {
+                        return Err(CliError::usage(
+                            "Usage: jdeck-cli snapshot export [--out <file> [--force]]",
+                        ));
+                    }
+                }
+            }
             let exported = snapshot::export_snapshot(&store, &profile)?;
-            println!("{}", snapshot::to_pretty_json(&exported)?);
+            let pretty = snapshot::to_pretty_json(&exported)?;
+            if let Some(path) = out {
+                let target = std::path::Path::new(path);
+                if target.exists() && !force {
+                    return Err(CliError::runtime(format!(
+                        "Refusing to overwrite existing snapshot file '{}' (pass --force)",
+                        target.display()
+                    )));
+                }
+                fs::write(target, pretty)?;
+                println!("exported={}", target.display());
+            } else {
+                println!("{pretty}");
+            }
+        }
+        "diff" => {
+            if rest.len() != 1 {
+                return Err(CliError::usage("Usage: jdeck-cli snapshot diff <file>"));
+            }
+            let bytes = fs::read(&rest[0])?;
+            let parsed = snapshot::parse_snapshot(&bytes)?;
+            let preview = snapshot::preview_snapshot(&store, &profile, &parsed)?;
+            let diffs: Vec<_> = preview
+                .items
+                .iter()
+                .filter(|item| item.status != snapshot::PreviewStatus::Ready)
+                .collect();
+            if diffs.is_empty() {
+                println!("diff=none");
+            } else {
+                for item in diffs {
+                    println!(
+                        "[{:?}]\t{}\t{}\t{}",
+                        item.status, item.kind, item.label, item.detail
+                    );
+                }
+            }
         }
         "preview" => {
             if rest.len() != 1 {
@@ -354,7 +414,7 @@ pub(crate) fn handle_snapshot(arguments: &[String]) -> Result<(), CliError> {
         }
         other => {
             return Err(CliError::usage(format!(
-                "Unknown snapshot command '{other}'. Use export, preview or apply."
+                "Unknown snapshot command '{other}'. Use export, diff, preview or apply."
             )));
         }
     }

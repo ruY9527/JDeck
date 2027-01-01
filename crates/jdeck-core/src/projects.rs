@@ -949,6 +949,8 @@ mod tests {
                     path: maven_dir.clone(),
                     source: crate::model::MavenSource::Managed,
                     size_bytes: 0,
+                    alias: None,
+                    note: None,
                 });
                 Ok(())
             })

@@ -120,14 +120,25 @@ pub(crate) fn handle_maven(arguments: &[String]) -> Result<(), CliError> {
                 } else {
                     "-"
                 };
-                println!(
-                    "{}\t{}\t{}\teffective={}\tglobal={}",
-                    install.id,
-                    install.version,
-                    install.path.display(),
-                    effective_marker,
-                    global_marker
-                );
+                if let Some(alias) = &install.alias {
+                    println!(
+                        "{}\t{}\t{}\teffective={}\tglobal={}\talias={alias}",
+                        install.id,
+                        install.version,
+                        install.path.display(),
+                        effective_marker,
+                        global_marker
+                    );
+                } else {
+                    println!(
+                        "{}\t{}\t{}\teffective={}\tglobal={}",
+                        install.id,
+                        install.version,
+                        install.path.display(),
+                        effective_marker,
+                        global_marker
+                    );
+                }
             }
         }
         "current" => {
@@ -139,6 +150,48 @@ pub(crate) fn handle_maven(arguments: &[String]) -> Result<(), CliError> {
                 }
             };
             maven_current(&store.load()?, json)?;
+        }
+        "alias" => {
+            if rest.len() != 2 {
+                return Err(CliError::usage(
+                    "Usage: jdeck-cli maven alias <id> <name|--clear>",
+                ));
+            }
+            let alias = if rest[1] == "--clear" {
+                None
+            } else {
+                Some(rest[1].as_str())
+            };
+            let config = store.load()?;
+            let existing = config
+                .mavens
+                .iter()
+                .find(|m| m.id == rest[0])
+                .and_then(|m| m.note.clone());
+            maven::update_maven_meta(&store, &rest[0], alias, existing.as_deref())?;
+            println!("id={}", rest[0]);
+            println!("alias={}", alias.unwrap_or(""));
+        }
+        "note" => {
+            if rest.len() != 2 {
+                return Err(CliError::usage(
+                    "Usage: jdeck-cli maven note <id> <text|--clear>",
+                ));
+            }
+            let note = if rest[1] == "--clear" {
+                None
+            } else {
+                Some(rest[1].as_str())
+            };
+            let config = store.load()?;
+            let existing = config
+                .mavens
+                .iter()
+                .find(|m| m.id == rest[0])
+                .and_then(|m| m.alias.clone());
+            maven::update_maven_meta(&store, &rest[0], existing.as_deref(), note)?;
+            println!("id={}", rest[0]);
+            println!("note={}", note.unwrap_or(""));
         }
         "use" => {
             if rest.len() != 1 {
@@ -270,14 +323,25 @@ pub(crate) fn handle_gradle(arguments: &[String]) -> Result<(), CliError> {
                 } else {
                     "-"
                 };
-                println!(
-                    "{}\t{}\t{}\teffective={}\tglobal={}",
-                    install.id,
-                    install.version,
-                    install.path.display(),
-                    effective_marker,
-                    global_marker
-                );
+                if let Some(alias) = &install.alias {
+                    println!(
+                        "{}\t{}\t{}\teffective={}\tglobal={}\talias={alias}",
+                        install.id,
+                        install.version,
+                        install.path.display(),
+                        effective_marker,
+                        global_marker
+                    );
+                } else {
+                    println!(
+                        "{}\t{}\t{}\teffective={}\tglobal={}",
+                        install.id,
+                        install.version,
+                        install.path.display(),
+                        effective_marker,
+                        global_marker
+                    );
+                }
             }
         }
         "current" => {
@@ -290,9 +354,53 @@ pub(crate) fn handle_gradle(arguments: &[String]) -> Result<(), CliError> {
             };
             gradle_current(&store.load()?, json)?;
         }
+        "alias" => {
+            if rest.len() != 2 {
+                return Err(CliError::usage(
+                    "Usage: jdeck-cli gradle alias <id> <name|--clear>",
+                ));
+            }
+            let alias = if rest[1] == "--clear" {
+                None
+            } else {
+                Some(rest[1].as_str())
+            };
+            let config = store.load()?;
+            let existing = config
+                .gradles
+                .iter()
+                .find(|g| g.id == rest[0])
+                .and_then(|g| g.note.clone());
+            gradle::update_gradle_meta(&store, &rest[0], alias, existing.as_deref())?;
+            println!("id={}", rest[0]);
+            println!("alias={}", alias.unwrap_or(""));
+        }
+        "note" => {
+            if rest.len() != 2 {
+                return Err(CliError::usage(
+                    "Usage: jdeck-cli gradle note <id> <text|--clear>",
+                ));
+            }
+            let note = if rest[1] == "--clear" {
+                None
+            } else {
+                Some(rest[1].as_str())
+            };
+            let config = store.load()?;
+            let existing = config
+                .gradles
+                .iter()
+                .find(|g| g.id == rest[0])
+                .and_then(|g| g.alias.clone());
+            gradle::update_gradle_meta(&store, &rest[0], existing.as_deref(), note)?;
+            println!("id={}", rest[0]);
+            println!("note={}", note.unwrap_or(""));
+        }
         "use" => {
             if rest.len() != 1 {
-                return Err(CliError::usage("Usage: jdeck-cli gradle use <id|version>"));
+                return Err(CliError::usage(
+                    "Usage: jdeck-cli gradle use <id|version|alias>",
+                ));
             }
             let config = store.load()?;
             let install = selection::select_gradle(&config, &rest[0])?.clone();

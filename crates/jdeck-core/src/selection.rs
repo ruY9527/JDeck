@@ -252,7 +252,12 @@ pub fn resolve_maven<'a>(
 }
 
 fn maven_matches(maven: &MavenInstall, selector: &str) -> bool {
-    maven.id == selector || maven.version == selector
+    maven.id == selector
+        || maven.version == selector
+        || maven
+            .alias
+            .as_deref()
+            .is_some_and(|alias| alias.eq_ignore_ascii_case(selector))
 }
 
 pub fn select_maven<'a>(config: &'a Config, selector: &str) -> Result<&'a MavenInstall> {
@@ -330,7 +335,12 @@ pub fn resolve_gradle<'a>(
 }
 
 fn gradle_matches(gradle: &GradleInstall, selector: &str) -> bool {
-    gradle.id == selector || gradle.version == selector
+    gradle.id == selector
+        || gradle.version == selector
+        || gradle
+            .alias
+            .as_deref()
+            .is_some_and(|alias| alias.eq_ignore_ascii_case(selector))
 }
 
 pub fn select_gradle<'a>(config: &'a Config, selector: &str) -> Result<&'a GradleInstall> {
@@ -616,6 +626,8 @@ mod tests {
             path: root.join(id),
             source: MavenSource::Managed,
             size_bytes: 0,
+            alias: None,
+            note: None,
         }
     }
 
@@ -662,6 +674,8 @@ mod tests {
                 path: temp.path().join("gradle-7.6.4"),
                 source: crate::model::GradleSource::Managed,
                 size_bytes: 0,
+                alias: None,
+                note: None,
             },
             GradleInstall {
                 id: "gradle-8.10.2".into(),
@@ -670,6 +684,8 @@ mod tests {
                 path: temp.path().join("gradle-8.10.2"),
                 source: crate::model::GradleSource::Managed,
                 size_bytes: 0,
+                alias: None,
+                note: None,
             },
         ];
         config.active_gradle_id = Some("gradle-7.6.4".into());
@@ -709,6 +725,8 @@ mod tests {
             path: temp.path().join("gradle-8.10.2"),
             source: crate::model::GradleSource::Managed,
             size_bytes: 0,
+            alias: None,
+            note: None,
         }];
         config.active_gradle_id = Some("gradle-8.10.2".into());
 
@@ -765,6 +783,8 @@ mod tests {
             path: temp.path().join("gradle-8.10.2"),
             source: crate::model::GradleSource::Managed,
             size_bytes: 0,
+            alias: None,
+            note: None,
         }];
         fs::write(
             cwd.join(".sdkmanrc"),

@@ -185,6 +185,8 @@ pub fn import_maven(store: &ConfigStore, directory: &Path) -> Result<MavenInstal
         path: path.clone(),
         source: MavenSource::Imported,
         size_bytes: directory_size(&path).unwrap_or(0),
+        alias: None,
+        note: None,
     };
     store.update(|config| {
         config.mavens.push(install.clone());
@@ -375,6 +377,8 @@ pub(super) fn commit_maven_install(
         path: target.clone(),
         source: MavenSource::Managed,
         size_bytes: directory_size(source).unwrap_or(0),
+        alias: None,
+        note: None,
     };
     transport::check_cancel(cancel)?;
     fs::rename(source, &target)?;
@@ -476,6 +480,46 @@ pub fn activate_maven(store: &ConfigStore, id: &str) -> Result<Config> {
     healthy_maven(&install.path)?;
     store.update(|config| {
         config.active_maven_id = Some(id.to_string());
+        Ok(())
+    })
+}
+
+/// Update optional `alias` (validated unique, case-insensitive) and `note` for a Maven install.
+pub fn update_maven_meta(
+    store: &ConfigStore,
+    id: &str,
+    alias: Option<&str>,
+    note: Option<&str>,
+) -> Result<Config> {
+    let normalized_alias = alias
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(ToOwned::to_owned);
+    let normalized_note = note
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(ToOwned::to_owned);
+    store.update(|config| {
+        if let Some(target_alias) = &normalized_alias {
+            if config.mavens.iter().any(|maven| {
+                maven.id != id
+                    && maven
+                        .alias
+                        .as_deref()
+                        .is_some_and(|existing| existing.eq_ignore_ascii_case(target_alias))
+            }) {
+                return Err(Error::Invalid(format!(
+                    "Maven alias '{target_alias}' is already in use"
+                )));
+            }
+        }
+        let target = config
+            .mavens
+            .iter_mut()
+            .find(|maven| maven.id == id)
+            .ok_or_else(|| Error::Invalid("Unknown Maven".into()))?;
+        target.alias = normalized_alias;
+        target.note = normalized_note;
         Ok(())
     })
 }

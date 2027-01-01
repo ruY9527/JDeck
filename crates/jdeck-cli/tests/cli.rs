@@ -536,3 +536,32 @@ fn current_json_and_projects_tag_work_end_to_end() {
     assert_success(&cleared);
     assert!(stdout(&cleared).contains("tag=\n") || stdout(&cleared).trim_end().ends_with("tag="));
 }
+
+#[test]
+fn snapshot_export_out_refuses_overwrite_and_doctor_fix_dry_runs() {
+    let fixture = Fixture::new();
+    let out = fixture.project.join("snap.json");
+    let first = fixture.run(&["snapshot", "export", "--out", out.to_str().unwrap()]);
+    assert_success(&first);
+    assert!(out.is_file());
+
+    let refused = fixture.run(&["snapshot", "export", "--out", out.to_str().unwrap()]);
+    assert_failure(&refused);
+    assert!(stderr(&refused).contains("--force"));
+
+    let forced = fixture.run(&[
+        "snapshot",
+        "export",
+        "--out",
+        out.to_str().unwrap(),
+        "--force",
+    ]);
+    assert_success(&forced);
+
+    let diff = fixture.run(&["snapshot", "diff", out.to_str().unwrap()]);
+    assert_success(&diff);
+
+    let fix_preview = fixture.run(&["doctor", "--fix"]);
+    assert_success(&fix_preview);
+    assert!(stdout(&fix_preview).contains("dry_run=true"));
+}

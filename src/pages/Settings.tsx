@@ -295,11 +295,40 @@ export function Settings() {
       </section>
     </div>}
 
+    <section className="panel mt-5 space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2>{t("settings.disk.title")}</h2>
+        <Button type="button" size="sm" variant="outline" onClick={() => setPage("buildtools")}>{t("snapshot.goBuildTools")}</Button>
+      </div>
+      {(() => {
+        const jdkBytes = config?.jdks.reduce((sum, item) => sum + item.size_bytes, 0) ?? 0;
+        const mvnBytes = config?.mavens.reduce((sum, item) => sum + item.size_bytes, 0) ?? 0;
+        const grdBytes = config?.gradles.reduce((sum, item) => sum + item.size_bytes, 0) ?? 0;
+        const bkpBytes = backups?.total_bytes ?? 0;
+        const total = Math.max(jdkBytes + mvnBytes + grdBytes + bkpBytes, 1);
+        const mb = (bytes: number) => (bytes / (1024 * 1024)).toFixed(1);
+        return <div className="space-y-2 text-xs">
+          <div className="flex h-2 w-full overflow-hidden rounded-full bg-muted">
+            <div className="bg-primary" style={{ width: `${(jdkBytes / total) * 100}%` }} />
+            <div className="bg-emerald-500" style={{ width: `${(mvnBytes / total) * 100}%` }} />
+            <div className="bg-amber-500" style={{ width: `${(grdBytes / total) * 100}%` }} />
+            <div className="bg-muted-foreground/50" style={{ width: `${(bkpBytes / total) * 100}%` }} />
+          </div>
+          <div className="flex flex-wrap gap-3 text-muted-foreground">
+            <span>JDK: {mb(jdkBytes)} MB</span>
+            <span>Maven: {mb(mvnBytes)} MB</span>
+            <span>Gradle: {mb(grdBytes)} MB</span>
+            <span>Backups: {mb(bkpBytes)} MB</span>
+          </div>
+        </div>;
+      })()}
+    </section>
+
     <section className="panel mt-5 space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="flex items-center gap-2"><Sparkles className="size-4 text-primary" />{t("about.title")}</h2>
-          <p className="mt-1 text-sm text-muted-foreground">{t("about.currentVersion", { version: available?.current_version ?? "2.3.0" })}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{t("about.currentVersion", { version: available?.current_version ?? "2.4.0" })}</p>
         </div>
         <Button type="button" variant="outline" disabled={false} onClick={() => void (checking ? cancel() : check())}>
           {checking ? <LoaderCircle className="animate-spin" /> : <RefreshCw />}{checking ? t("about.cancel") : t("about.check")}

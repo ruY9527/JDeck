@@ -68,18 +68,18 @@ export function CommandPalette({ open, onOpen, onClose, onNavigate }: Props) {
     for (const maven of config?.mavens ?? []) {
       result.push({
         id: `maven:${maven.id}`,
-        label: t("palette.command.maven", { version: maven.version }),
+        label: t("palette.command.maven", { version: maven.alias ? `${maven.version} (${maven.alias})` : maven.version }),
         group: t("palette.group.maven"),
-        keywords: `${maven.id} ${maven.name}`,
+        keywords: `${maven.id} ${maven.name} ${maven.alias ?? ""} ${maven.note ?? ""}`,
         run: () => activateMaven(maven.id),
       });
     }
     for (const gradle of config?.gradles ?? []) {
       result.push({
         id: `gradle:${gradle.id}`,
-        label: t("palette.command.gradle", { version: gradle.version }),
+        label: t("palette.command.gradle", { version: gradle.alias ? `${gradle.version} (${gradle.alias})` : gradle.version }),
         group: t("palette.group.gradle"),
-        keywords: `${gradle.id} ${gradle.name}`,
+        keywords: `${gradle.id} ${gradle.name} ${gradle.alias ?? ""} ${gradle.note ?? ""}`,
         run: () => activateGradle(gradle.id),
       });
     }

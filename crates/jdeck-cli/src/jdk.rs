@@ -88,6 +88,43 @@ pub(crate) fn doctor_report(store: &ConfigStore, json: bool, strict: bool) -> Re
     Ok(())
 }
 
+pub(crate) fn doctor_fix(store: &ConfigStore, dry_run: bool) -> Result<(), CliError> {
+    let profile = profile_home()?;
+    let report = doctor::diagnose(store, &profile)?;
+    let fixable: Vec<_> = report
+        .checks
+        .iter()
+        .filter(|check| check.can_fix && !matches!(check.status, Status::Passed))
+        .collect();
+    if dry_run {
+        println!("dry_run=true");
+        println!("fixable={}", fixable.len());
+        for check in fixable {
+            println!("would_fix={}\t{}", check.id, check.title);
+        }
+        return Ok(());
+    }
+    let shims_dir = store.home().join("shims");
+    let source = shims_dir.join(format!("java{}", std::env::consts::EXE_SUFFIX));
+    let mut fixed = 0usize;
+    for check in fixable {
+        match doctor::fix(store, &profile, &source, &check.id) {
+            Ok(_) => {
+                println!("fixed={}", check.id);
+                fixed += 1;
+            }
+            Err(error) => {
+                eprintln!("warning: failed to fix {}: {error}", check.id);
+            }
+        }
+    }
+    let after = doctor::diagnose(store, &profile)?;
+    println!("fixed_count={fixed}");
+    println!("score_before={}", report.score);
+    println!("score_after={}", after.score);
+    Ok(())
+}
+
 pub(crate) fn handle_ls(arguments: &[String]) -> Result<(), CliError> {
     let json = match arguments {
         [] => false,

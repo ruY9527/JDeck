@@ -82,6 +82,8 @@ impl Fixture {
                 path: path.clone(),
                 source: MavenSource::Managed,
                 size_bytes: 0,
+                alias: None,
+                note: None,
             });
             mavens.push((version.to_string(), path));
         }
