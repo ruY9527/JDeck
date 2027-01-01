@@ -7,11 +7,17 @@ use std::{env, fs};
 pub(crate) fn handle_status(arguments: &[String]) -> Result<(), CliError> {
     let mut show_disk = false;
     let mut json = false;
+    let mut compact = false;
     for flag in arguments {
         match flag.as_str() {
             "--disk" => show_disk = true,
             "--json" => json = true,
-            _ => return Err(CliError::usage("Usage: jdeck-cli status [--disk] [--json]")),
+            "--compact" => compact = true,
+            _ => {
+                return Err(CliError::usage(
+                    "Usage: jdeck-cli status [--disk] [--json|--compact]",
+                ));
+            }
         }
     }
     let store = ConfigStore::user_default()?;
@@ -69,6 +75,14 @@ pub(crate) fn handle_status(arguments: &[String]) -> Result<(), CliError> {
     } else {
         None
     };
+    if compact {
+        let j = selection::resolve(&config, &cwd, env::var_os("JDECK_JAVA_VERSION").as_deref())
+            .ok()
+            .map(|s| s.jdk.major_version.to_string())
+            .unwrap_or_else(|| "none".into());
+        println!("java={j} mvn={mvn} grd={grd} mirror={mvn_mirror}");
+        return Ok(());
+    }
     if json {
         let payload = snapshot::CliStatus {
             jdk,
@@ -97,16 +111,17 @@ pub(crate) fn handle_status(arguments: &[String]) -> Result<(), CliError> {
 
 pub(crate) fn handle_env(arguments: &[String]) -> Result<(), CliError> {
     let default_shell = if cfg!(windows) { "pwsh" } else { "sh" };
-    let shell = match arguments {
-        [] => default_shell,
-        [flag, value] if flag == "--shell" => value.as_str(),
+    let (shell, json) = match arguments {
+        [] => (default_shell, false),
+        [flag] if flag == "--json" => (default_shell, true),
+        [flag, value] if flag == "--shell" => (value.as_str(), false),
         _ => {
             return Err(CliError::usage(
-                "Usage: jdeck-cli env [--shell sh|pwsh|cmd]",
+                "Usage: jdeck-cli env [--shell sh|pwsh|cmd|--json]",
             ));
         }
     };
-    if !matches!(shell, "sh" | "pwsh" | "cmd") {
+    if !json && !matches!(shell, "sh" | "pwsh" | "cmd") {
         return Err(CliError::usage("Unknown shell. Use sh, pwsh or cmd."));
     }
     let store = ConfigStore::user_default()?;
@@ -127,6 +142,22 @@ pub(crate) fn handle_env(arguments: &[String]) -> Result<(), CliError> {
     )
     .ok()
     .map(|s| s.path.clone());
+    if json {
+        let fmt_opt = |opt: &Option<std::path::PathBuf>| {
+            opt.as_ref()
+                .map(|p| crate::json_str(&p.to_string_lossy()))
+                .unwrap_or_else(|| "null".into())
+        };
+        println!(
+            "{{\n  \"JAVA_HOME\": {},\n  \"M2_HOME\": {},\n  \"MAVEN_HOME\": {},\n  \"GRADLE_HOME\": {},\n  \"SHIMS_DIR\": {}\n}}",
+            fmt_opt(&jdk),
+            fmt_opt(&mvn),
+            fmt_opt(&mvn),
+            fmt_opt(&grd),
+            crate::json_str(&shims.to_string_lossy()),
+        );
+        return Ok(());
+    }
     match shell {
         "sh" => {
             if let Some(p) = jdk {

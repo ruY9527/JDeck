@@ -25,6 +25,9 @@ export function Installed() {
   const [metaBusy, setMetaBusy] = useState(false);
   const [jdkQuery, setJdkQuery] = useState("");
   const [vendorFilter, setVendorFilter] = useState("all");
+  const [sourceFilter, setSourceFilter] = useState<"all" | "managed" | "imported">("all");
+  const [ltsOnly, setLtsOnly] = useState(false);
+  const [copiedUseId, setCopiedUseId] = useState<string | null>(null);
   const [sortBy, setSortBy] = useState<"default" | "version" | "size" | "alias">("default");
   const jdks = config?.jdks ?? [];
   const active = jdks.find((jdk) => jdk.id === config?.global_jdk_id);
@@ -35,6 +38,8 @@ export function Installed() {
     const needle = jdkQuery.trim().toLowerCase();
     const list = jdks.filter((jdk) => {
       if (vendorFilter !== "all" && jdk.vendor !== vendorFilter) return false;
+      if (sourceFilter !== "all" && jdk.source !== sourceFilter) return false;
+      if (ltsOnly && ![8, 11, 17, 21, 25].includes(jdk.major_version)) return false;
       if (!needle) return true;
       return [jdk.name, jdk.version, jdk.vendor, jdk.arch, jdk.id, jdk.alias ?? "", jdk.note ?? ""]
         .some((value) => value.toLowerCase().includes(needle));
@@ -43,7 +48,14 @@ export function Installed() {
     if (sortBy === "size") return [...list].sort((a, b) => b.size_bytes - a.size_bytes);
     if (sortBy === "alias") return [...list].sort((a, b) => (a.alias ?? "zzz").localeCompare(b.alias ?? "zzz"));
     return list;
-  }, [jdks, jdkQuery, vendorFilter, sortBy]);
+  }, [jdks, jdkQuery, vendorFilter, sourceFilter, ltsOnly, sortBy]);
+  const copyUseCmd = async (jdk: Jdk) => {
+    try {
+      await navigator.clipboard.writeText(`jdeck-cli use ${jdk.alias ?? jdk.id}`);
+      setCopiedUseId(jdk.id);
+      window.setTimeout(() => setCopiedUseId(null), 1500);
+    } catch (error) { setError(String(error)); }
+  };
   useEffect(() => { setVerification(""); setCopied(false); setCopiedExport(false); }, [active?.id]);
 
   const beginEditMeta = (jdk: Jdk) => {
@@ -166,6 +178,10 @@ export function Installed() {
           <option value="alias">{t("sort.alias")}</option>
         </select>
       </div>
+      <div className="flex flex-wrap gap-2">
+        {(["all", "managed", "imported"] as const).map((src) => <button key={src} type="button" className={`badge cursor-pointer ${sourceFilter === src ? "bg-primary/15 text-primary" : ""}`} onClick={() => setSourceFilter(src)}>{src === "all" ? t("processes.filterAll") : src === "managed" ? t("installed.source.managed") : t("installed.source.imported")}</button>)}
+        <button type="button" className={`badge cursor-pointer ${ltsOnly ? "bg-primary/15 text-primary" : ""}`} onClick={() => setLtsOnly((prev) => !prev)}>{t("installed.filter.ltsOnly")}</button>
+      </div>
       {vendors.length > 1 && <div className="flex flex-wrap gap-2">
         <button type="button" className={`badge cursor-pointer ${vendorFilter === "all" ? "bg-primary/15 text-primary" : ""}`} onClick={() => setVendorFilter("all")}>{t("processes.filterAll")}</button>
         {vendors.map((vendor) => <button key={vendor} type="button" className={`badge cursor-pointer ${vendorFilter === vendor ? "bg-primary/15 text-primary" : ""}`} onClick={() => setVendorFilter(vendor)}>{vendor}</button>)}
@@ -197,6 +213,7 @@ export function Installed() {
             </div>
           </div>
           <div className="mt-4 flex items-center justify-end gap-2">
+            <Button variant="ghost" size="sm" disabled={busy} onClick={() => void copyUseCmd(jdk)}>{copiedUseId === jdk.id ? <Check /> : <Copy />}{t("common.copyUse")}</Button>
             <Button variant="ghost" size="sm" disabled={busy || metaBusy} onClick={() => beginEditMeta(jdk)}><Pencil />{t("installed.meta.edit")}</Button>
             <Button variant="ghost" size="sm" disabled={busy} onClick={() => void openDirectory(jdk.id)}><FolderOpen />{t("installed.action.directory")}</Button>
             <Button variant="ghost" size="icon" aria-label={jdk.source === "managed" ? t("installed.action.delete", { name: jdk.name }) : t("installed.action.removeRecord", { name: jdk.name })} disabled={busy || jdk.id === active?.id} onClick={() => setDeleting(jdk)}><Trash2 /></Button>
@@ -207,7 +224,7 @@ export function Installed() {
       {!jdks.length && <div className="rounded-xl border border-dashed border-border p-10 text-center"><HardDrive className="mx-auto mb-3 size-8 text-muted-foreground" /><p className="text-sm text-muted-foreground">{busy ? t("installed.list.scanning") : t("installed.list.empty")}</p></div>}
       {jdks.length > 0 && !filteredJdks.length && <div className="rounded-xl border border-dashed border-border p-8 text-center">
         <p className="text-sm text-muted-foreground">{t("installed.search.empty")}</p>
-        <Button className="mt-3" size="sm" variant="outline" onClick={() => { setJdkQuery(""); setVendorFilter("all"); }}>{t("installed.search.clear")}</Button>
+        <Button className="mt-3" size="sm" variant="outline" onClick={() => { setJdkQuery(""); setVendorFilter("all"); setSourceFilter("all"); setLtsOnly(false); }}>{t("installed.search.clear")}</Button>
       </div>}
     </div>
     {warnings.length > 0 && <details className="panel mt-5 text-sm text-muted-foreground"><summary className="cursor-pointer">{t("installed.warnings.summary", { count: warnings.length })}</summary><ul className="mt-3 list-inside list-disc space-y-2">{warnings.map((warning, index) => <li key={index} className="break-words">{warning}</li>)}</ul></details>}

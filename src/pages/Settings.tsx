@@ -263,6 +263,7 @@ export function Settings() {
           <Button type="button" size="sm" variant="outline" onClick={() => void api.openDataDir("home")}>{t("settings.dirs.home")}</Button>
           <Button type="button" size="sm" variant="outline" onClick={() => void api.openDataDir("backups")}>{t("settings.dirs.backups")}</Button>
           <Button type="button" size="sm" variant="outline" onClick={() => void api.openDataDir("dumps")}>{t("settings.dirs.dumps")}</Button>
+          <Button type="button" size="sm" variant="outline" onClick={() => void navigator.clipboard.writeText(`${backups?.directory ? backups.directory.replace(/[\\/]backups$/, "") : "~/.jdeck"}/config.json`)}>{t("settings.dirs.copyConfigPath")}</Button>
         </div>
       </div>
       {backups && <div className="space-y-3 border-t border-border pt-3 text-xs">
@@ -335,7 +336,7 @@ export function Settings() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="flex items-center gap-2"><Sparkles className="size-4 text-primary" />{t("about.title")}</h2>
-          <p className="mt-1 text-sm text-muted-foreground">{t("about.currentVersion", { version: available?.current_version ?? "2.5.0" })}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{t("about.currentVersion", { version: available?.current_version ?? "2.6.0" })}</p>
         </div>
         <Button type="button" variant="outline" disabled={false} onClick={() => void (checking ? cancel() : check())}>
           {checking ? <LoaderCircle className="animate-spin" /> : <RefreshCw />}{checking ? t("about.cancel") : t("about.check")}

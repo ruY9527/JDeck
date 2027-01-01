@@ -161,6 +161,16 @@ pub(crate) fn handle_maven(arguments: &[String]) -> Result<(), CliError> {
             };
             maven_current(&store.load()?, json)?;
         }
+        "path" => {
+            if rest.len() != 1 {
+                return Err(CliError::usage(
+                    "Usage: jdeck-cli maven path <id|version|alias>",
+                ));
+            }
+            let config = store.load()?;
+            let install = selection::select_maven(&config, &rest[0])?;
+            println!("{}", install.path.display());
+        }
         "show" => {
             let (selector, json) = match rest {
                 [selector] => (selector.as_str(), false),
@@ -293,6 +303,14 @@ pub(crate) fn handle_maven(arguments: &[String]) -> Result<(), CliError> {
                     println!("preset={}", format_mirror_preset(status.preset));
                     println!("settings={}", status.settings_path.display());
                 }
+                [flag] if flag == "--json" => {
+                    let status = maven::inspect_maven(&profile)?;
+                    println!(
+                        "{{\n  \"preset\": {},\n  \"settings\": {}\n}}",
+                        json_str(format_mirror_preset(status.preset)),
+                        json_str(&status.settings_path.to_string_lossy()),
+                    );
+                }
                 [preset] => {
                     let target = parse_mirror_preset(preset)?;
                     let updated =
@@ -415,6 +433,16 @@ pub(crate) fn handle_gradle(arguments: &[String]) -> Result<(), CliError> {
                 }
             };
             gradle_current(&store.load()?, json)?;
+        }
+        "path" => {
+            if rest.len() != 1 {
+                return Err(CliError::usage(
+                    "Usage: jdeck-cli gradle path <id|version|alias>",
+                ));
+            }
+            let config = store.load()?;
+            let install = selection::select_gradle(&config, &rest[0])?;
+            println!("{}", install.path.display());
         }
         "show" => {
             let (selector, json) = match rest {
@@ -549,6 +577,14 @@ pub(crate) fn handle_gradle(arguments: &[String]) -> Result<(), CliError> {
                     let status = gradle::inspect_gradle(&profile, &store)?;
                     println!("preset={}", format_mirror_preset(status.preset));
                     println!("script={}", status.init_script.display());
+                }
+                [flag] if flag == "--json" => {
+                    let status = gradle::inspect_gradle(&profile, &store)?;
+                    println!(
+                        "{{\n  \"preset\": {},\n  \"script\": {}\n}}",
+                        json_str(format_mirror_preset(status.preset)),
+                        json_str(&status.init_script.to_string_lossy()),
+                    );
                 }
                 [preset] => {
                     let target = parse_mirror_preset(preset)?;

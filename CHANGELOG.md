@@ -6,6 +6,14 @@ JDeck 的全部版本演进。格式参考 [Keep a Changelog](https://keepachang
 
 ---
 
+## [2.6.0] - 2027-01-01
+
+> 二十项功能迭代（`M80` → `M85`）：CLI `projects show` / `status --compact` / `jdk|maven|gradle path` / `env --json` / `doctor --summary` / `mirror --json`、Installed 来源/LTS 筛选与复制 `use`、Maven/Gradle 搜索排序与复制命令、Download 架构筛选与计数、Projects 构建系统/无标签筛选与复制项目矩阵、Doctor 可修复筛选与 CLI 清单、Processes 内存阈值筛选与线程头过滤、Settings 复制 `config.json` 路径与命令面板补齐。
+
+详见 [`plan/V2_6_PLAN.md`](plan/V2_6_PLAN.md)。
+
+---
+
 ## [2.5.0] - 2027-01-01
 
 > 十六项闭环功能迭代（`M75` → `M79`）：5 条完整闭环，覆盖工具链元数据跨机迁移、`alias`/`note` 与 `show --json`、项目引用感知与安全确认弹窗、Doctor 上下文跳转、Projects 排序/批量标签/`.jdeck.json` 预览覆盖、Installed 排序、Download 隐藏已安装/归档格式筛选/重试、备份来源分类与 CLI `backups --kind`、进程雷达刷新间隔与 `http://localhost:<port>` 复制。

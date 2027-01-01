@@ -218,6 +218,20 @@ export function CommandPalette({ open, onOpen, onClose, onNavigate }: Props) {
         run: async () => { await api.openDataDir("dumps"); },
       },
       {
+        id: "action:open-backups",
+        label: t("settings.dirs.backups"),
+        group: t("palette.group.action"),
+        keywords: "backups folder open restore",
+        run: async () => { await api.openDataDir("backups"); },
+      },
+      {
+        id: "action:copy-status-cmd",
+        label: t("palette.action.copyStatusCmd"),
+        group: t("palette.group.action"),
+        keywords: "status compact prompt cli copy",
+        run: async () => { await navigator.clipboard.writeText("jdeck-cli status --compact"); },
+      },
+      {
         id: "action:copy-snapshot",
         label: t("snapshot.copy"),
         group: t("palette.group.action"),

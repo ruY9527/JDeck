@@ -38,6 +38,7 @@ export function Projects() {
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | "matched" | "mismatch" | "missing_jdk">("all");
+  const [buildFilter, setBuildFilter] = useState<"all" | "maven" | "gradle" | "unknown">("all");
   const [tagFilter, setTagFilter] = useState<string>("all");
   const [editingTagPath, setEditingTagPath] = useState<string | null>(null);
   const [tagDraft, setTagDraft] = useState("");
@@ -204,7 +205,9 @@ export function Projects() {
   }
   const filteredItems = items.filter((item) => {
     if (statusFilter !== "all" && item.recommendation_status !== statusFilter) return false;
-    if (tagFilter !== "all" && item.binding.tag !== tagFilter) return false;
+    if (buildFilter !== "all" && (item.inspection?.build_system ?? "unknown") !== buildFilter) return false;
+    if (tagFilter === "__untagged__" && item.binding.tag) return false;
+    if (tagFilter !== "all" && tagFilter !== "__untagged__" && item.binding.tag !== tagFilter) return false;
     const needle = query.trim().toLowerCase();
     if (!needle) return true;
     const name = item.inspection?.name ?? item.binding.path.split(/[\\/]/).at(-1) ?? item.binding.path;
@@ -313,6 +316,12 @@ export function Projects() {
           <span className="badge text-amber-600">{t(statusKey(item))}</span>
         </div>)}
       </div>}
+      <div className="flex flex-wrap items-center gap-2">
+        {(["all", "maven", "gradle", "unknown"] as const).map((b) => <button key={b} type="button" className={`badge cursor-pointer ${buildFilter === b ? "bg-primary/15 text-primary" : ""}`} onClick={() => setBuildFilter(b)}>{b === "all" ? t("processes.filterAll") : t(buildLabels[b])}</button>)}
+        <button type="button" className={`badge cursor-pointer ${tagFilter === "__untagged__" ? "bg-primary/15 text-primary" : ""}`} onClick={() => setTagFilter(tagFilter === "__untagged__" ? "all" : "__untagged__")}>{t("projects.tag.untagged")}</button>
+        {(query || statusFilter !== "all" || buildFilter !== "all" || tagFilter !== "all") && <Button type="button" size="sm" variant="ghost" onClick={() => { setQuery(""); setStatusFilter("all"); setBuildFilter("all"); setTagFilter("all"); }}>{t("installed.search.clear")}</Button>}
+        <Button type="button" size="sm" variant="ghost" onClick={() => void navigator.clipboard.writeText(["| Project | Build | JDK | Tag |", "| --- | --- | --- | --- |", ...filteredItems.map((i) => `| ${i.inspection?.name ?? i.binding.path} | ${i.inspection?.build_system ?? "unknown"} | ${i.bound_jdk?.version ?? i.binding.jdk_id} | ${i.binding.tag ?? "-"} |`)].join("\n"))}>{t("projects.copyMatrix")}</Button>
+      </div>
       {tags.length > 0 && <div className="flex flex-wrap items-center gap-2">
         <button type="button" className={`badge cursor-pointer ${tagFilter === "all" ? "bg-primary/15 text-primary" : ""}`} onClick={() => setTagFilter("all")}>{t("projects.tag.all")}</button>
         {tags.map((tag) => <button key={tag} type="button" className={`badge cursor-pointer ${tagFilter === tag ? "bg-primary/15 text-primary" : ""}`} onClick={() => setTagFilter(tag)}>#{tag}</button>)}

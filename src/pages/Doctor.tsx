@@ -9,7 +9,7 @@ import { useDeck } from "@/stores/deck";
 export function Doctor() {
   const { acceptConfig, setError, config, setPage } = useDeck();
   const { t } = useI18n();
-  const [report,setReport] = useState<DoctorReport | null>(null); const [busy,setBusy] = useState(false); const [backup,setBackup] = useState(""); const [confirm,setConfirm] = useState(false); const [copied,setCopied] = useState<"md" | "json" | null>(null); const [statusFilter,setStatusFilter] = useState<"all" | "issues" | "passed">("all"); const [fixSummary,setFixSummary] = useState<string | null>(null);
+  const [report,setReport] = useState<DoctorReport | null>(null); const [busy,setBusy] = useState(false); const [backup,setBackup] = useState(""); const [confirm,setConfirm] = useState(false); const [copied,setCopied] = useState<"md" | "json" | null>(null); const [statusFilter,setStatusFilter] = useState<"all" | "issues" | "passed" | "fixable">("all"); const [fixSummary,setFixSummary] = useState<string | null>(null);
   const copyReport = async (format: "md" | "json") => {
     if (!report) return;
     const text = format === "json"
@@ -46,6 +46,7 @@ export function Doctor() {
       <div className="flex flex-wrap gap-2">
         <Button variant="outline" disabled={!report} onClick={() => void copyReport("md")}>{copied === "md" ? <Check /> : <Copy />}{t("doctor.copyMarkdown")}</Button>
         <Button variant="outline" disabled={!report} onClick={() => void copyReport("json")}>{copied === "json" ? <Check /> : <Copy />}{t("doctor.copyJson")}</Button>
+        <Button variant="outline" disabled={!report} onClick={() => void navigator.clipboard.writeText("jdeck-cli doctor --summary\njdeck-cli doctor --fix --yes\njdeck-cli status --disk")}><Copy />{t("doctor.copyCliFixes")}</Button>
         {!!report?.checks.some((c) => c.can_fix && c.status !== "passed") && <Button variant="outline" disabled={busy} onClick={() => void fixAll()}><Wrench />{t("doctor.fixAll")}</Button>}
         <Button variant="outline" disabled={busy} onClick={() => void refresh()}><RefreshCw className={busy ? "animate-spin" : ""} />{t("doctor.refresh")}</Button>
       </div>
@@ -67,6 +68,7 @@ export function Doctor() {
               <button type="button" className={`badge cursor-pointer text-emerald-600 ${statusFilter === "passed" ? "bg-emerald-500/15" : ""}`} onClick={() => setStatusFilter("passed")}>{t("doctor.summary.passed", { count: passed })}</button>
               <button type="button" className={`badge cursor-pointer text-amber-600 ${statusFilter === "issues" ? "bg-amber-500/15" : ""}`} onClick={() => setStatusFilter("issues")}>{t("doctor.summary.warning", { count: warning })}</button>
               <button type="button" className={`badge cursor-pointer text-destructive ${statusFilter === "issues" ? "bg-destructive/15" : ""}`} onClick={() => setStatusFilter("issues")}>{t("doctor.summary.error", { count: error })}</button>
+              <button type="button" className={`badge cursor-pointer ${statusFilter === "fixable" ? "bg-primary/15 text-primary" : ""}`} onClick={() => setStatusFilter("fixable")}>{t("doctor.filter.fixable")}</button>
             </div>
             <div className="flex h-2 w-full overflow-hidden rounded-full bg-muted">
               <div className="bg-emerald-500" style={{ width: `${(passed / total) * 100}%` }} />
@@ -77,7 +79,7 @@ export function Doctor() {
         })()}
       </div>
     </section>
-    <div className="space-y-3">{report?.checks.filter((check) => statusFilter === "all" ? true : statusFilter === "passed" ? check.status === "passed" : check.status !== "passed").map((check) => {
+    <div className="space-y-3">{report?.checks.filter((check) => statusFilter === "all" ? true : statusFilter === "passed" ? check.status === "passed" : statusFilter === "fixable" ? (check.can_fix && check.status !== "passed") : check.status !== "passed").map((check) => {
       const Icon = check.status === "passed" ? CheckCircle2 : check.status === "warning" ? AlertTriangle : CircleX;
       return <article key={check.id} className="panel">
         <div className="flex items-start gap-3">

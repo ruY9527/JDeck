@@ -14,7 +14,7 @@ Usage:
   jdeck-cli current [--json]
   jdeck-cli use <id|major>
   jdeck-cli local <id|major> [--file]
-  jdeck-cli projects [--json|--drift|--tag <tag> [--json]|tag <path|name> <tag|--clear>]
+  jdeck-cli projects [--json|--drift|--tag <tag> [--json]|show <path|name> [--json]|tag <path|name> <tag|--clear>]
   jdeck-cli maven ls [--json] | maven current [--json] | maven use <id|version|alias> | maven local <id|version|--clear>
   jdeck-cli maven alias <id> <name|--clear> | maven note <id> <text|--clear>
   jdeck-cli maven mirror [official|aliyun|tencent|huawei]
@@ -25,9 +25,9 @@ Usage:
   jdeck-cli gradle cache ls | clean <dir> [--yes]
   jdeck-cli init [--jdk <id|major>] [--maven <id|ver>] [--gradle <id|ver>] [--force]
   jdeck-cli ps [--json]
-  jdeck-cli status [--disk] [--json]
-  jdeck-cli env [--shell sh|pwsh|cmd]
-  jdeck-cli jdk import <dir> | jdk show <id|major|alias> [--json] | jdk rm <id> [--yes] | jdk alias <id> <name|--clear> | jdk note <id> <text|--clear>
+  jdeck-cli status [--disk] [--json|--compact]
+  jdeck-cli env [--shell sh|pwsh|cmd|--json]
+  jdeck-cli jdk import <dir> | jdk path <sel> | jdk show <id|major|alias> [--json] | jdk rm <id> [--yes] | jdk alias <id> <name|--clear> | jdk note <id> <text|--clear>
   jdeck-cli completions <bash|zsh|pwsh>
   jdeck-cli mirror bench
   jdeck-cli backups [--json | --kind <env|maven|gradle> [--json] | prune --keep <N> [--yes]]
@@ -204,6 +204,11 @@ fn run() -> Result<(), CliError> {
         "jdk" => {
             let store = jdeck_core::config::ConfigStore::user_default()?;
             match arguments.as_slice() {
+                [action, selector] if action == "path" => {
+                    let config = store.load()?;
+                    let jdk = jdeck_core::selection::select_jdk(&config, selector)?;
+                    println!("{}", jdk.path.display());
+                }
                 [action, selector, flags @ ..] if action == "show" => {
                     let json = match flags {
                         [] => false,
@@ -430,27 +435,31 @@ fn run() -> Result<(), CliError> {
             let mut strict = false;
             let mut fix = false;
             let mut yes = false;
+            let mut summary = false;
             for flag in &arguments {
                 match flag.as_str() {
                     "--json" => json = true,
                     "--strict" => strict = true,
                     "--fix" => fix = true,
                     "--yes" => yes = true,
+                    "--summary" => summary = true,
                     _ => {
                         return Err(CliError::usage(
-                            "Usage: jdeck-cli doctor [--json] [--strict] [--fix [--yes]]",
+                            "Usage: jdeck-cli doctor [--json|--summary] [--strict] [--fix [--yes]]",
                         ))
                     }
                 }
             }
             if yes && !fix {
                 return Err(CliError::usage(
-                    "Usage: jdeck-cli doctor [--json] [--strict] [--fix [--yes]]",
+                    "Usage: jdeck-cli doctor [--json|--summary] [--strict] [--fix [--yes]]",
                 ));
             }
             let store = jdeck_core::config::ConfigStore::user_default()?;
             if fix {
                 jdk::doctor_fix(&store, !yes)?;
+            } else if summary {
+                jdk::doctor_summary(&store, strict)?;
             } else {
                 jdk::doctor_report(&store, json, strict)?;
             }

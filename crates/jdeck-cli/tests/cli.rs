@@ -586,3 +586,33 @@ fn jdk_show_and_backups_kind_work_end_to_end() {
     assert!(out.contains("maven-settings.xml.bak"));
     assert!(!out.contains("env-test.json"));
 }
+
+#[test]
+fn m80_cli_show_path_compact_env_json_and_doctor_summary() {
+    let fixture = Fixture::new();
+    let jdk_path = fixture.run(&["jdk", "path", "jdk17-old"]);
+    assert_success(&jdk_path);
+    assert!(!stdout(&jdk_path).trim().is_empty());
+
+    let compact = fixture.run(&["status", "--compact"]);
+    assert_success(&compact);
+    let c = stdout(&compact);
+    assert!(c.contains("java=17"));
+    assert!(c.contains("mvn="));
+
+    let env_json = fixture.run(&["env", "--json"]);
+    assert_success(&env_json);
+    assert!(stdout(&env_json).contains("\"JAVA_HOME\":"));
+    assert!(stdout(&env_json).contains("\"SHIMS_DIR\":"));
+
+    let summary = fixture.run(&["doctor", "--summary"]);
+    assert_success(&summary);
+    assert!(stdout(&summary).contains("score="));
+    assert!(stdout(&summary).contains("passed="));
+
+    assert_success(&fixture.run(&["local", "17"]));
+    let name = fixture.project.file_name().unwrap().to_str().unwrap();
+    let show = fixture.run(&["projects", "show", name, "--json"]);
+    assert_success(&show);
+    assert!(stdout(&show).contains("jdk17-latest"));
+}

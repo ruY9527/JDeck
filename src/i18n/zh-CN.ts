@@ -614,6 +614,22 @@ export const zhCN = {
   "download.filter.hideInstalled": "隐藏已安装",
   "download.filter.archive": "归档格式",
   "download.filter.archiveAll": "全部格式",
+  "download.filter.arch": "架构筛选",
+  "download.filter.archAll": "全部架构",
+  "download.matchCount": "共命中 {count} 个包",
+  "installed.filter.ltsOnly": "仅看 LTS",
+  "common.copyUse": "复制 use",
+  "common.copyHome": "复制路径",
+  "tools.search.placeholder": "搜索名称、版本、别名或备注...",
+  "projects.tag.untagged": "无标签",
+  "projects.copyMatrix": "复制项目矩阵",
+  "doctor.copyCliFixes": "复制 CLI 命令",
+  "doctor.filter.fixable": "可自动修复",
+  "processes.minMem": "最小内存",
+  "processes.dump.headersOnly": "仅看线程头",
+  "processes.dump.copyMatches": "复制命中行",
+  "settings.dirs.copyConfigPath": "复制 config 路径",
+  "palette.action.copyStatusCmd": "复制 status --compact 命令",
 } as const;
 
 export type MessageKey = keyof typeof zhCN;

@@ -17,6 +17,8 @@ export function Processes() {
   const [query, setQuery] = useState("");
   const [jdkFilter, setJdkFilter] = useState<string>("all");
   const [portsOnly, setPortsOnly] = useState(false);
+  const [minMemMb, setMinMemMb] = useState(0);
+  const [dumpHeadersOnly, setDumpHeadersOnly] = useState(false);
   const [sortByMem, setSortByMem] = useState(false);
   const [autoRefresh, setAutoRefresh] = useState(false);
   const [refreshIntervalMs, setRefreshIntervalMs] = useState(5_000);
@@ -55,12 +57,13 @@ export function Processes() {
     const list = processes.filter((process) => {
       if (jdkFilter !== "all" && process.jdkName !== jdkFilter) return false;
       if (portsOnly && !process.ports.length && !process.serverPort) return false;
+      if (minMemMb > 0 && process.memoryBytes < minMemMb * 1024 * 1024) return false;
       if (!needle) return true;
       return [String(process.pid), process.displayName, process.commandLine, process.jdkName ?? "", ...process.ports.map(String)]
         .some((value) => value.toLowerCase().includes(needle));
     });
     return sortByMem ? [...list].sort((a, b) => b.memoryBytes - a.memoryBytes) : list;
-  }, [processes, query, jdkFilter, portsOnly, sortByMem]);
+  }, [processes, query, jdkFilter, portsOnly, minMemMb, sortByMem]);
 
   const totalMemoryMb = useMemo(
     () => Math.round(filtered.reduce((sum, item) => sum + item.memoryBytes, 0) / (1024 * 1024)),
@@ -151,6 +154,12 @@ export function Processes() {
         </div>
         <div className="flex flex-wrap gap-2">
           <button type="button" className={`badge cursor-pointer ${portsOnly ? "bg-primary/15 text-primary" : ""}`} onClick={() => setPortsOnly((prev) => !prev)}>{t("processes.filterPortsOnly")}</button>
+          <select className="field h-7 py-0 text-xs" aria-label={t("processes.minMem")} value={minMemMb} onChange={(e) => setMinMemMb(Number(e.target.value))}>
+            <option value={0}>{t("processes.filterAll")}</option>
+            <option value={256}>≥256 MB</option>
+            <option value={512}>≥512 MB</option>
+            <option value={1024}>≥1 GB</option>
+          </select>
           <button type="button" className={`badge cursor-pointer ${sortByMem ? "bg-primary/15 text-primary" : ""}`} onClick={() => setSortByMem((prev) => !prev)}>{sortByMem ? t("processes.sortMemory") : t("processes.sortDefault")}</button>
         </div>
       </div>
@@ -212,7 +221,10 @@ export function Processes() {
         {dump.loading ? <LoaderCircle className="mx-auto my-10 animate-spin text-primary" /> : (() => {
           const lines = (dump.text ?? "").split(/\r?\n/);
           const needle = dumpQuery.trim().toLowerCase();
-          const shown = needle ? lines.filter((line) => line.toLowerCase().includes(needle)) : lines;
+          const shown = lines.filter((line) => {
+            if (dumpHeadersOnly && !(line.startsWith("\"") || line.includes("java.lang.Thread.State"))) return false;
+            return !needle || line.toLowerCase().includes(needle);
+          });
           return <div className="flex min-h-0 flex-1 flex-col gap-2">
             <div className="flex flex-wrap items-center gap-2">
               <div className="relative min-w-44 flex-1">
@@ -220,7 +232,9 @@ export function Processes() {
                 <input className="field field-search w-full text-xs" aria-label={t("processes.dump.search")} placeholder={t("processes.dump.search")} value={dumpQuery} onChange={(e) => setDumpQuery(e.target.value)} />
               </div>
               {["DEADLOCK", "BLOCKED", "WAITING"].map((kw) => <button key={kw} type="button" className={`badge cursor-pointer ${dumpQuery.toUpperCase() === kw ? "bg-primary/15 text-primary" : ""}`} onClick={() => setDumpQuery(dumpQuery.toUpperCase() === kw ? "" : kw)}>{kw}</button>)}
-              {needle && <span className="text-xs text-muted-foreground">{t("processes.dump.matches", { count: shown.length })}</span>}
+              <button type="button" className={`badge cursor-pointer ${dumpHeadersOnly ? "bg-primary/15 text-primary" : ""}`} onClick={() => setDumpHeadersOnly((prev) => !prev)}>{t("processes.dump.headersOnly")}</button>
+              <button type="button" className="badge cursor-pointer" onClick={() => void copy(shown.join("\n"), -dump.pid - 555)}>{t("processes.dump.copyMatches")}</button>
+              {(needle || dumpHeadersOnly) && <span className="text-xs text-muted-foreground">{t("processes.dump.matches", { count: shown.length })}</span>}
             </div>
             <pre className="min-h-40 max-h-[50vh] overflow-auto whitespace-pre-wrap break-all rounded-lg bg-muted p-3 text-[11px] leading-5">{dump.text ? (shown.length ? shown.join("\n") : t("processes.dump.noMatch")) : t("processes.dump.empty")}</pre>
           </div>;

@@ -88,6 +88,33 @@ pub(crate) fn doctor_report(store: &ConfigStore, json: bool, strict: bool) -> Re
     Ok(())
 }
 
+pub(crate) fn doctor_summary(store: &ConfigStore, strict: bool) -> Result<(), CliError> {
+    let report = doctor::diagnose(store, &profile_home()?)?;
+    let passed = report
+        .checks
+        .iter()
+        .filter(|c| matches!(c.status, Status::Passed))
+        .count();
+    let warning = report
+        .checks
+        .iter()
+        .filter(|c| matches!(c.status, Status::Warning))
+        .count();
+    let error = report
+        .checks
+        .iter()
+        .filter(|c| matches!(c.status, Status::Error))
+        .count();
+    println!(
+        "score={} passed={passed} warning={warning} error={error}",
+        report.score
+    );
+    if strict && (warning > 0 || error > 0) {
+        return Err(CliError::runtime("doctor checks did not pass"));
+    }
+    Ok(())
+}
+
 pub(crate) fn doctor_fix(store: &ConfigStore, dry_run: bool) -> Result<(), CliError> {
     let profile = profile_home()?;
     let report = doctor::diagnose(store, &profile)?;
@@ -229,6 +256,66 @@ pub(crate) fn handle_local(arguments: &[String]) -> Result<(), CliError> {
 
 pub(crate) fn handle_projects(arguments: &[String]) -> Result<(), CliError> {
     let store = ConfigStore::user_default()?;
+    if let [action, target, flags @ ..] = arguments {
+        if action == "show" {
+            let json = match flags {
+                [] => false,
+                [flag] if flag == "--json" => true,
+                _ => {
+                    return Err(CliError::usage(
+                        "Usage: jdeck-cli projects show <path|name> [--json]",
+                    ));
+                }
+            };
+            let items = projects::list_projects(&store)?;
+            let matched: Vec<_> = items
+                .iter()
+                .filter(|item| {
+                    let path_str = item.binding.path.to_string_lossy();
+                    let name = item
+                        .binding
+                        .path
+                        .file_name()
+                        .and_then(|n| n.to_str())
+                        .unwrap_or("");
+                    path_str == *target || name.eq_ignore_ascii_case(target)
+                })
+                .collect();
+            let item = match matched.as_slice() {
+                [one] => *one,
+                [] => {
+                    return Err(CliError::usage(format!(
+                        "No bound project matches '{target}'."
+                    )));
+                }
+                _ => {
+                    return Err(CliError::usage(format!(
+                        "Multiple bound projects match '{target}'; specify the full path."
+                    )));
+                }
+            };
+            if json {
+                println!(
+                    "{}",
+                    projects::list_projects_to_pretty_json(std::slice::from_ref(item))?
+                );
+            } else {
+                println!("path={}", item.binding.path.display());
+                println!("jdk_id={}", item.binding.jdk_id);
+                println!(
+                    "maven_id={}",
+                    item.binding.maven_id.as_deref().unwrap_or("")
+                );
+                println!(
+                    "gradle_id={}",
+                    item.binding.gradle_id.as_deref().unwrap_or("")
+                );
+                println!("tag={}", item.binding.tag.as_deref().unwrap_or(""));
+                println!("exists={}", item.directory_exists);
+            }
+            return Ok(());
+        }
+    }
     if let [action, target, value] = arguments {
         if action == "tag" {
             let items = projects::list_projects(&store)?;

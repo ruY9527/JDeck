@@ -49,6 +49,15 @@ export function MavenPanel() {
   const [editingMetaId, setEditingMetaId] = useState<string | null>(null);
   const [draftAlias, setDraftAlias] = useState("");
   const [draftNote, setDraftNote] = useState("");
+  const [toolQuery, setToolQuery] = useState("");
+  const [toolSort, setToolSort] = useState<"default" | "version" | "size">("default");
+  const visibleMavens = mavens
+    .filter((install) => {
+      const needle = toolQuery.trim().toLowerCase();
+      if (!needle) return true;
+      return [install.name, install.version, install.id, install.alias ?? "", install.note ?? "", install.path].some((v) => v.toLowerCase().includes(needle));
+    })
+    .sort((a, b) => toolSort === "version" ? b.version.localeCompare(a.version, undefined, { numeric: true }) : toolSort === "size" ? b.size_bytes - a.size_bytes : 0);
   const saveMavenMeta = async (id: string) => {
     setPending(`meta:${id}`); setError(null);
     try {
@@ -257,8 +266,17 @@ export function MavenPanel() {
         </div>}
 
         <div className="mt-4 space-y-2">
+          {mavens.length > 0 && <div className="flex flex-wrap gap-2">
+            <input className="field min-w-40 flex-1 text-xs" placeholder={t("tools.search.placeholder")} value={toolQuery} onChange={(e) => setToolQuery(e.target.value)} />
+            <select className="field text-xs" aria-label={t("sort.label")} value={toolSort} onChange={(e) => setToolSort(e.target.value as typeof toolSort)}>
+              <option value="default">{t("sort.default")}</option>
+              <option value="version">{t("sort.versionDesc")}</option>
+              <option value="size">{t("sort.sizeDesc")}</option>
+            </select>
+            {toolQuery && <Button type="button" size="sm" variant="ghost" onClick={() => setToolQuery("")}>{t("installed.search.clear")}</Button>}
+          </div>}
           {mavens.length === 0 && <p className="text-sm text-muted-foreground">{t("mavenVersions.empty")}</p>}
-          {mavens.map((install) => <div key={install.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border px-3 py-2">
+          {visibleMavens.map((install) => <div key={install.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border px-3 py-2">
             <div className="min-w-0">
               <p className="flex flex-wrap items-center gap-2 text-sm font-medium text-foreground">{install.name}
                 {install.alias && <span className="badge bg-primary/15 text-primary">{install.alias}</span>}
@@ -276,6 +294,8 @@ export function MavenPanel() {
             </div>
             <div className="flex gap-2">
               {active?.id !== install.id && <Button size="sm" variant="outline" disabled={disabled} onClick={() => void switchMaven(install)}>{t("mavenVersions.activate")}</Button>}
+              <Button size="sm" variant="ghost" disabled={disabled} onClick={() => void navigator.clipboard.writeText(`jdeck-cli maven use ${install.alias ?? install.id}`)}>{t("common.copyUse")}</Button>
+              <Button size="sm" variant="ghost" disabled={disabled} onClick={() => void navigator.clipboard.writeText(install.path)}>{t("common.copyHome")}</Button>
               <Button size="sm" variant="ghost" disabled={disabled} onClick={() => { setEditingMetaId(install.id); setDraftAlias(install.alias ?? ""); setDraftNote(install.note ?? ""); }}>{t("installed.meta.edit")}</Button>
               <Button size="sm" variant="ghost" disabled={disabled} onClick={() => void api.openMavenDirectory(install.id)}>{t("mavenVersions.open")}</Button>
               <Button size="sm" variant="ghost" disabled={disabled} onClick={() => void remove(install)}>{t("mavenVersions.remove")}</Button>

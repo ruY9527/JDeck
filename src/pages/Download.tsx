@@ -39,7 +39,7 @@ function Job({ job }: { job: DownloadProgress }) {
 export function Download() {
   const { jobs, startDownload, config, downloadMajor, consumeDownloadMajor } = useDeck();
   const { t } = useI18n();
-  const [version, setVersion] = useState("LTS"); const [distribution,setDistribution] = useState(""); const [search,setSearch] = useState(""); const [sortOrder, setSortOrder] = useState<"default" | "size_asc" | "size_desc">("default"); const [freeOnly, setFreeOnly] = useState(false); const [hideInstalled, setHideInstalled] = useState(false); const [archiveFilter, setArchiveFilter] = useState<"" | "zip" | "tar.gz">("");
+  const [version, setVersion] = useState("LTS"); const [distribution,setDistribution] = useState(""); const [search,setSearch] = useState(""); const [sortOrder, setSortOrder] = useState<"default" | "size_asc" | "size_desc">("default"); const [freeOnly, setFreeOnly] = useState(false); const [hideInstalled, setHideInstalled] = useState(false); const [archiveFilter, setArchiveFilter] = useState<"" | "zip" | "tar.gz">(""); const [archFilter, setArchFilter] = useState<"" | "x64" | "aarch64">("");
   const [packages,setPackages] = useState<Package[]>([]); const [loading,setLoading] = useState(false); const [error,setError] = useState<string | null>(null); const [refresh,setRefresh] = useState(0);
   const generation = useRef(0);
   useEffect(() => {
@@ -66,6 +66,7 @@ export function Download() {
     .filter((item) => {
       if (freeOnly && !item.free_use_in_production) return false;
       if (archiveFilter && item.archive_type !== archiveFilter) return false;
+      if (archFilter && !item.architecture.toLowerCase().includes(archFilter)) return false;
       if (hideInstalled && config?.jdks.some((jdk) => jdk.source === "managed" && jdk.path.split(/[\\/]/).includes(`jdeck-${item.id}`))) return false;
       return `${item.distribution} ${item.java_version} ${item.filename}`.toLowerCase().includes(search.toLowerCase());
     })
@@ -94,8 +95,14 @@ export function Download() {
           <option value="zip">zip</option>
           <option value="tar.gz">tar.gz</option>
         </select>
+        <select className="field text-xs" aria-label={t("download.filter.arch")} value={archFilter} onChange={(e) => setArchFilter(e.target.value as typeof archFilter)}>
+          <option value="">{t("download.filter.archAll")}</option>
+          <option value="x64">x64</option>
+          <option value="aarch64">aarch64</option>
+        </select>
         <button type="button" className={`badge cursor-pointer ${sortOrder !== "default" ? "bg-primary/15 text-primary" : ""}`} onClick={() => setSortOrder((prev) => prev === "default" ? "size_asc" : prev === "size_asc" ? "size_desc" : "default")}>{sortOrder === "size_asc" ? t("download.sort.smallest") : sortOrder === "size_desc" ? t("download.sort.largest") : t("download.sort.default")}</button>
       </div>
+      <p className="hint">{t("download.matchCount", { count: filtered.length })}</p>
       {activeCount > 0 && <p className="hint">{t("download.activeSlots", { count: activeCount })}</p>}
     </div>
     {error && <div role="alert" className="panel mb-4 border-destructive/30"><p className="break-words text-sm text-destructive">{error}</p><p className="hint mt-2">{t("download.error.hint")}</p><Button className="mt-3" variant="outline" onClick={() => setRefresh((n) => n+1)}>{t("common.retry")}</Button></div>}
